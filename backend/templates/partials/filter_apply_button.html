@@ -1,0 +1,17 @@
+{% comment %}
+  Кнопка «Применить» для форм фильтров. 
+  Если кнопка переносится на новую строку (нет места рядом с фильтрами),
+  прижимается к правому краю через ml-auto.
+{% endcomment %}
+<button
+  x-data="{
+    adjust() {
+      const first = this.$el.parentElement.firstElementChild;
+      const onNewRow = this.$el.offsetTop > first.offsetTop;
+      this.$el.classList.toggle('ml-auto', onNewRow);
+    }
+  }"
+  x-init="$nextTick(() => adjust()); window.addEventListener('resize', () => adjust())"
+  class="px-3 py-1.5 rounded bg-slate-900 text-white text-sm">
+  {{ label|default:"Применить" }}
+</button>

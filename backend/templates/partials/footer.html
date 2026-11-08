@@ -1,0 +1,33 @@
+<footer class="border-t border-slate-200 bg-white">
+  <div class="max-w-screen-2xl mx-auto px-6 py-3 flex flex-wrap items-center gap-x-6 gap-y-2 text-xs text-slate-500">
+
+    <div class="shrink-0">
+      © {% now "Y" %} {{ brand.company }} · {{ brand.name }}
+    </div>
+
+    <nav class="flex flex-wrap gap-x-4 gap-y-1 flex-1">
+      <a href="https://ai.vis.center/agreement-public-offer-visgpt.pdf"
+         target="_blank" rel="noopener" class="hover:text-slate-800">Публичная оферта</a>
+      <a href="https://ai.vis.center/agreement-terms-of-use-visgpt.pdf"
+         target="_blank" rel="noopener" class="hover:text-slate-800">Условия использования</a>
+      <a href="https://vis.center/agreement-on-the-processing-of-personal-data.pdf"
+         target="_blank" rel="noopener" class="hover:text-slate-800">Согласие на обработку ПДн</a>
+      <a href="https://vis.center/agreement-cookies.pdf"
+         target="_blank" rel="noopener" class="hover:text-slate-800">Политика cookies</a>
+      <a href="https://vis.center/agreement-privacy-policy.pdf"
+         target="_blank" rel="noopener" class="hover:text-slate-800">Политика конфиденциальности</a>
+
+      {% if request.resolver_match and request.resolver_match.namespace == 'admin_panel' %}
+        <a href="{% url 'admin_panel:licenses' %}"
+           class="hover:text-slate-800 font-medium">Правообладатели</a>
+      {% endif %}
+    </nav>
+
+    <div class="shrink-0">
+      Разработано ИТ-интегратор
+      <a href="{{ brand.company_url }}" target="_blank" rel="noopener"
+         class="text-slate-700 hover:underline font-medium">{{ brand.company }}</a>
+    </div>
+
+  </div>
+</footer>

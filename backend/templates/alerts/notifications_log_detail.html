@@ -1,0 +1,45 @@
+{% extends "base.html" %}{% load siem_nav %}
+{% block title %}Отправка #{{ log.pk }}{% endblock %}
+{% block content %}
+<a href="{% url 'alerts:notifications_logs' %}" class="text-sm text-slate-500 hover:underline">← к журналу</a>
+<h1 class="text-xl font-semibold mt-2 mb-4">Отправка #{{ log.pk }}</h1>
+
+<div class="bg-white border border-slate-200 rounded p-4 text-sm grid grid-cols-2 gap-3 mb-4">
+  <div><span class="text-slate-500">Время:</span> {{ log.created_at|date:"d.m.Y H:i:s" }}</div>
+  <div><span class="text-slate-500">Статус:</span>
+    {% if log.status == 'ok' %}
+      <span class="px-2 py-0.5 rounded bg-green-100 text-green-800 text-xs">доставлено</span>
+    {% else %}
+      <span class="px-2 py-0.5 rounded bg-red-100 text-red-800 text-xs">ошибка</span>
+    {% endif %}
+  </div>
+  <div><span class="text-slate-500">Канал:</span> {{ log.channel_name }} ({{ log.channel_kind }})</div>
+  <div><span class="text-slate-500">Тип события:</span> {{ log.event_kind|default:"—" }}</div>
+  <div><span class="text-slate-500">Объект:</span>
+    {% if log.object_type %}{{ log.object_type }}#{{ log.object_id }}{% else %}—{% endif %}
+  </div>
+  <div><span class="text-slate-500">Критичность:</span> {{ log.severity|default:"—" }}</div>
+  <div><span class="text-slate-500">HTTP-статус:</span> {{ log.http_status|default:"—" }}</div>
+  <div><span class="text-slate-500">Длительность:</span> {{ log.duration_ms }} мс</div>
+  <div class="col-span-2"><span class="text-slate-500">Тема:</span> {{ log.subject }}</div>
+  <div class="col-span-2"><span class="text-slate-500">Получатели:</span>
+    <span class="font-mono text-xs">{{ log.recipients }}</span></div>
+</div>
+
+{% if log.error %}
+<div class="bg-red-50 border border-red-200 rounded p-3 text-sm mb-4">
+  <div class="text-xs text-red-700 mb-1">Ошибка</div>
+  <pre class="whitespace-pre-wrap text-xs">{{ log.error }}</pre>
+</div>
+{% endif %}
+
+{% if log.payload_preview %}
+<h2 class="font-semibold mb-2">Тело запроса</h2>
+<pre class="bg-slate-900 text-slate-100 rounded p-4 text-xs overflow-x-auto mb-4">{{ log.payload_preview }}</pre>
+{% endif %}
+
+{% if log.response_preview %}
+<h2 class="font-semibold mb-2">Ответ сервера</h2>
+<pre class="bg-slate-900 text-slate-100 rounded p-4 text-xs overflow-x-auto">{{ log.response_preview }}</pre>
+{% endif %}
+{% endblock %}

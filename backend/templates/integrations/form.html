@@ -1,0 +1,80 @@
+{% extends "base.html" %}{% load siem_nav %}
+{% block title %}{% if integration %}Редактирование интеграции{% else %}Новая интеграция{% endif %}{% endblock %}
+{% block content %}
+<a href="{% url 'integrations:list' %}" class="text-sm text-slate-500 hover:underline">← к интеграциям</a>
+<h1 class="text-xl font-semibold mt-2 mb-4">
+  {% if integration %}Редактирование интеграции{% else %}Новая интеграция{% endif %}
+</h1>
+
+<form method="post" class="space-y-4 text-sm max-w-3xl">
+  {% csrf_token %}
+  {% include "partials/org_selector.html" %}
+
+  <section class="bg-white border border-slate-200 rounded p-4 space-y-3">
+    <h2 class="text-xs font-semibold text-slate-500 uppercase tracking-wide">Шаг 1. Что подключаем</h2>
+    <div class="grid grid-cols-2 gap-3">
+      <div>
+        <label class="block text-slate-500 mb-1">Актив</label>
+        <select name="asset" required class="w-full px-3 py-1.5 border border-slate-200 rounded">
+          <option value="">— выберите —</option>
+          {% for a in assets %}
+            <option value="{{ a.pk }}"
+              {% if integration and integration.asset_id == a.pk %}selected
+              {% elif preselected_asset == a.pk|stringformat:'s' %}selected{% endif %}>
+              {{ a.name }} — {{ a.get_kind_display }}
+            </option>
+          {% endfor %}
+        </select>
+      </div>
+      <div>
+        <label class="block text-slate-500 mb-1">Источник</label>
+        <select name="source" required class="w-full px-3 py-1.5 border border-slate-200 rounded">
+          <option value="">— выберите —</option>
+          {% for s in sources %}
+            <option value="{{ s.pk }}"
+              {% if integration and integration.source_id == s.pk %}selected
+              {% elif preselected_source == s.pk|stringformat:'s' %}selected{% endif %}>
+              {{ s.name }}
+            </option>
+          {% endfor %}
+        </select>
+      </div>
+    </div>
+  </section>
+
+  <section class="bg-white border border-slate-200 rounded p-4 space-y-3">
+    <h2 class="text-xs font-semibold text-slate-500 uppercase tracking-wide">Шаг 2. Как доставляем</h2>
+    <div>
+      <label class="block text-slate-500 mb-1">Транспорт</label>
+      <select name="transport" class="w-full px-3 py-1.5 border border-slate-200 rounded">
+        {% for key, label in transports %}
+          <option value="{{ key }}" {% if integration and integration.transport == key %}selected{% endif %}>{{ label }}</option>
+        {% endfor %}
+      </select>
+      <p class="text-xs text-slate-400 mt-1">
+        HTTP ingest — ваш агент POST-ит в <code>ingest.siem.vis.center/ingest/events/</code>.
+      </p>
+    </div>
+  </section>
+
+  <section class="bg-white border border-slate-200 rounded p-4 space-y-3">
+    <div>
+      <label class="block text-slate-500 mb-1">Имя интеграции</label>
+      <input name="name" value="{{ integration.name|default:'' }}"
+             placeholder="Будет сгенерировано автоматически"
+             class="w-full px-3 py-1.5 border border-slate-200 rounded">
+    </div>
+    <label class="inline-flex items-center gap-2">
+      <input type="checkbox" name="enabled" {% if not integration or integration.enabled %}checked{% endif %}>
+      <span>Интеграция включена</span>
+    </label>
+  </section>
+
+  <div class="flex gap-2">
+    <button class="px-4 py-2 rounded bg-slate-900 text-white">
+      {% if integration %}Сохранить{% else %}Создать{% endif %}
+    </button>
+    <a href="{% url 'integrations:list' %}" class="px-4 py-2 rounded border border-slate-200">Отмена</a>
+  </div>
+</form>
+{% endblock %}

@@ -1,0 +1,161 @@
+{% extends "base.html" %}{% load siem_nav %}
+{% block title %}{{ integration.name }}{% endblock %}
+{% block content %}
+{% has_perm "manage_sources" as can_manage %}
+
+<a href="{% url 'integrations:list' %}" class="text-sm text-slate-500 hover:underline">← к интеграциям</a>
+<div class="flex items-start justify-between mt-2 mb-4">
+  <div>
+    <h1 class="text-xl font-semibold">{{ integration.name }}</h1>
+    <div class="text-sm text-slate-500 mt-1">
+      <a href="{% url 'assets:detail' integration.asset.pk %}" class="text-blue-700 hover:underline">{{ integration.asset.name }}</a>
+      ← <a href="{% url 'sources:detail' integration.source.pk %}" class="text-blue-700 hover:underline">{{ integration.source.name }}</a>
+    </div>
+  </div>
+  {% if can_manage %}
+  <div class="flex gap-2">
+    <a href="{% url 'integrations:edit' integration.pk %}"
+       class="px-3 py-1.5 rounded border border-slate-300 text-sm">Редактировать</a>
+    <form method="post" action="{% url 'integrations:toggle' integration.pk %}" class="inline">{% csrf_token %}
+      <button class="px-3 py-1.5 rounded border border-slate-300 text-sm">
+        {% if integration.enabled %}Выключить{% else %}Включить{% endif %}
+      </button>
+    </form>
+    <form method="post" action="{% url 'integrations:rotate' integration.pk %}" class="inline"
+          onsubmit="return confirm('Старый токен перестанет работать. Продолжить?')">{% csrf_token %}
+      <button class="px-3 py-1.5 rounded border border-slate-300 text-sm">Перевыпустить токен</button>
+    </form>
+    <form method="post" action="{% url 'integrations:delete' integration.pk %}" class="inline"
+          onsubmit="return confirm('Удалить интеграцию?')">{% csrf_token %}
+      <button class="px-3 py-1.5 rounded border border-red-300 text-red-700 text-sm">Удалить</button>
+    </form>
+  </div>
+  {% endif %}
+</div>
+
+{% if messages %}{% for m in messages %}
+  <div class="mb-3 p-2 rounded bg-green-50 text-green-800 text-sm">{{ m }}</div>
+{% endfor %}{% endif %}
+
+<div class="grid grid-cols-3 gap-4 mb-4">
+  <section class="col-span-2 bg-white border border-slate-200 rounded p-4 text-sm grid grid-cols-2 gap-3">
+    <div><span class="text-slate-500">Транспорт:</span> {{ integration.get_transport_display }}</div>
+    <div><span class="text-slate-500">Состояние:</span>
+      {% if integration.state == 'ok' %}<span class="px-2 py-0.5 rounded bg-green-100 text-green-800 text-xs">ok</span>
+      {% elif integration.state == 'delay' %}<span class="px-2 py-0.5 rounded bg-amber-100 text-amber-800 text-xs">задержка</span>
+      {% elif integration.state == 'no_data' %}<span class="px-2 py-0.5 rounded bg-rose-100 text-rose-800 text-xs">нет данных</span>
+      {% else %}<span class="px-2 py-0.5 rounded bg-red-100 text-red-800 text-xs">ошибки</span>{% endif %}
+    </div>
+    <div><span class="text-slate-500">EPS:</span> {{ integration.eps }}</div>
+    <div><span class="text-slate-500">Включена:</span>
+      {% if integration.enabled %}да{% else %}нет{% endif %}</div>
+    <div class="col-span-2"><span class="text-slate-500">Последнее событие:</span>
+      {{ integration.last_event_at|date:"d.m.Y H:i:s"|default:"ещё не было" }}</div>
+  </section>
+
+  <section class="bg-white border border-slate-200 rounded p-4 text-sm">
+    <div class="text-xs text-slate-500 mb-1">Токен интеграции</div>
+    <code class="block bg-slate-100 px-2 py-1 rounded font-mono text-xs break-all">{{ integration.token }}</code>
+    <p class="text-xs text-slate-400 mt-2">
+      Используется в заголовке <code>Authorization: Bearer ТОКЕН</code>.
+    </p>
+  </section>
+</div>
+
+<section class="bg-white border border-slate-200 rounded p-4 mb-4">
+  <h2 class="font-semibold text-sm mb-3">Как настроить отправку событий</h2>
+
+  <div x-data="{ tab: 'curl' }" class="space-y-3">
+    <div class="flex gap-1 border-b border-slate-100">
+      <button type="button" @click="tab = 'curl'"
+              :class="tab === 'curl' ? 'border-b-2 border-slate-900 font-semibold' : 'text-slate-500'"
+              class="px-3 py-1.5 text-sm">curl</button>
+      {% if integration.source.kind == 'nginx_access' or integration.source.kind == 'nginx_error' %}
+      <button type="button" @click="tab = 'rsyslog'"
+              :class="tab === 'rsyslog' ? 'border-b-2 border-slate-900 font-semibold' : 'text-slate-500'"
+              class="px-3 py-1.5 text-sm">rsyslog</button>
+      <button type="button" @click="tab = 'vector'"
+              :class="tab === 'vector' ? 'border-b-2 border-slate-900 font-semibold' : 'text-slate-500'"
+              class="px-3 py-1.5 text-sm">vector.dev</button>
+      {% endif %}
+      <button type="button" @click="tab = 'python'"
+              :class="tab === 'python' ? 'border-b-2 border-slate-900 font-semibold' : 'text-slate-500'"
+              class="px-3 py-1.5 text-sm">Python</button>
+    </div>
+
+    <div x-show="tab === 'curl'" class="bg-slate-900 text-slate-100 rounded p-4 text-xs overflow-x-auto font-mono">
+{% if integration.source.kind == 'nginx_access' or integration.source.kind == 'nginx_error' %}curl -X POST https://ingest.siem.vis.center/ingest/nginx/ \
+  -H "Authorization: Bearer {{ integration.token }}" \
+  -H "Content-Type: text/plain" \
+  --data-binary @/var/log/nginx/access.log{% else %}curl -X POST https://ingest.siem.vis.center/ingest/events/ \
+  -H "Authorization: Bearer {{ integration.token }}" \
+  -H "Content-Type: application/json" \
+  -d '[{"event":{"kind":"event","category":"web"},"source":{"ip":"203.0.113.42"},"http":{"request":{"method":"GET"},"response":{"status_code":200}},"url":{"path":"/api/v1/users"}}]'{% endif %}
+    </div>
+
+    {% if integration.source.kind == 'nginx_access' or integration.source.kind == 'nginx_error' %}
+    <div x-show="tab === 'rsyslog'" x-cloak>
+      <p class="text-xs text-slate-500 mb-2">
+        <code>/etc/rsyslog.d/50-nginx-isob.conf</code>:
+      </p>
+      <pre class="bg-slate-900 text-slate-100 rounded p-4 text-xs overflow-x-auto"><code>module(load="omhttp")
+if $programname == 'nginx' then {
+    action(type="omhttp"
+        server="ingest.siem.vis.center"
+        serverport="443"
+        usehttps="on"
+        restpath="ingest/nginx/"
+        httpcontenttype="text/plain"
+        httpheaderkey="Authorization"
+        httpheadervalue="Bearer {{ integration.token }}"
+        batch="on"
+        template="RSYSLOG_FileFormat")
+}</code></pre>
+    </div>
+
+    <div x-show="tab === 'vector'" x-cloak>
+      <p class="text-xs text-slate-500 mb-2"><code>vector.toml</code>:</p>
+      <pre class="bg-slate-900 text-slate-100 rounded p-4 text-xs overflow-x-auto"><code>[sources.nginx]
+type = "file"
+include = ["/var/log/nginx/access.log"]
+
+[sinks.isob]
+type   = "http"
+inputs = ["nginx"]
+uri    = "https://ingest.siem.vis.center/ingest/nginx/"
+method = "post"
+encoding.codec = "text"
+batch.max_events = 100
+request.headers.Authorization = "Bearer {{ integration.token }}"
+request.headers.Content-Type  = "text/plain"</code></pre>
+    </div>
+    {% endif %}
+
+    <div x-show="tab === 'python'" x-cloak>
+      <pre class="bg-slate-900 text-slate-100 rounded p-4 text-xs overflow-x-auto"><code>import requests
+from datetime import datetime, timezone
+
+events = [{
+    "@timestamp": datetime.now(timezone.utc).isoformat(),
+    "event":  {"kind": "event", "category": "web"},
+    "source": {"ip": "203.0.113.42"},
+    "http":   {"request": {"method": "GET"},
+               "response": {"status_code": 200}},
+    "url":    {"path": "/api/v1/users"},
+}]
+
+r = requests.post(
+    "https://ingest.siem.vis.center/ingest/events/",
+    headers={"Authorization": "Bearer {{ integration.token }}"},
+    json=events, timeout=10)
+print(r.status_code, r.json())</code></pre>
+    </div>
+  </div>
+</section>
+
+<section class="bg-white border border-slate-200 rounded p-4">
+  <h2 class="font-semibold text-sm mb-3">Проверка подключения</h2>
+  <pre class="bg-slate-900 text-slate-100 rounded p-4 text-xs overflow-x-auto"><code>curl https://ingest.siem.vis.center/ingest/ping/ \
+  -H "Authorization: Bearer {{ integration.token }}"</code></pre>
+</section>
+{% endblock %}

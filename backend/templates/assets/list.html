@@ -1,0 +1,74 @@
+{% extends "base.html" %}{% load siem_nav %}{% load siem_filters %}
+{% block title %}Активы{% endblock %}
+{% block content %}
+{% has_perm "manage_assets" as can_manage_assets %}
+
+<div class="flex items-center justify-between mb-4">
+  <div class="flex items-center gap-2">
+    <h1 class="text-xl font-semibold">Активы</h1>
+    {% include "partials/section_help.html" with key="assets" %}
+  </div>
+  {% if can_manage_assets %}
+    <a href="{% url 'assets:create' %}"
+       class="inline-flex items-center gap-1 text-sm text-blue-700 hover:underline">
+      {% include "partials/icons.html" with name="plus" %} Создать
+    </a>
+  {% endif %}
+</div>
+
+<form method="get" class="flex flex-wrap gap-2 mb-4 bg-white p-3 border border-slate-200 rounded">
+  {% include "partials/org_filter.html" %}
+  <input name="q" value="{{ filters.q }}" placeholder="Поиск по имени"
+         class="px-3 py-1.5 border border-slate-200 rounded text-sm w-56">
+  {% include "partials/multiselect.html" with name="kind"   label="Тип"       options=kinds    selected=filters.kind|jsonify %}
+  {% include "partials/multiselect.html" with name="group"  label="Группа"    options=groups|group_options selected=filters.group|jsonify %}
+  {% include "partials/multiselect.html" with name="tag"    label="Теги"      options=tags|tag_options selected=filters.tag|jsonify %}
+  {% include "partials/multiselect.html" with name="env"    label="Окружение" options=envs     selected=filters.env|jsonify %}
+  {% include "partials/multiselect.html" with name="status" label="Статус"    options=statuses selected=filters.status|jsonify %}
+  {% include "partials/filter_apply_button.html" %}
+  {% if filters.q or filters.kind or filters.group or filters.tag or filters.env or filters.status %}
+    <a href="{% url 'assets:list' %}" class="px-3 py-1.5 rounded border border-slate-200 text-sm">Сброс</a>
+  {% endif %}
+</form>
+
+<div class="bg-white border border-slate-200 rounded">
+  <table class="text-sm w-full">
+    <thead class="text-left text-slate-600 text-xs uppercase tracking-wide">
+      <tr>
+        <th class="px-3 py-2">Имя</th>
+        {% if request.all_orgs %}<th>Компания</th>{% endif %}
+        <th>Тип</th><th>Группа</th><th>Окружение</th>
+        <th>Крит.</th><th>Теги</th><th>Статус</th>
+      </tr>
+    </thead>
+    <tbody>
+    {% for a in assets %}
+      <tr class="border-t border-slate-100 hover:bg-slate-50">
+        <td class="px-3 py-2">
+          <a class="text-blue-700 hover:underline" href="{% url 'assets:detail' a.pk %}">{{ a.name }}</a>
+          {% if a.domains %}<div class="text-xs text-slate-400">{{ a.domains|join:", " }}</div>{% endif %}
+        </td>
+        {% if request.all_orgs %}<td class="text-slate-500"><a href="{% filter_url organization=a.organization.id %}" class="hover:underline">{{ a.organization.name }}</a></td>{% endif %}
+        <td><a href="{% filter_url kind=a.kind %}" class="text-blue-700 hover:underline">{{ a.get_kind_display }}</a></td>
+        <td>
+          {% if a.group %}
+            <a href="{% filter_url group=a.group.slug %}" class="px-2 py-0.5 rounded bg-slate-100 text-xs hover:bg-slate-200">{{ a.group.name }}</a>
+          {% else %}—{% endif %}
+        </td>
+        <td><a href="{% filter_url env=a.environment %}" class="text-blue-700 hover:underline">{{ a.get_environment_display }}</a></td>
+        <td>{{ a.criticality }}</td>
+        <td>
+          {% for t in a.tags %}
+            <a href="{% filter_url tag=t %}" class="inline-block px-1.5 py-0.5 rounded bg-blue-50 text-blue-800 mr-1 hover:bg-blue-100">{{ t }}</a>
+          {% endfor %}
+        </td>
+        <td><a href="{% filter_url status=a.status %}" class="text-blue-700 hover:underline">{{ a.get_status_display }}</a></td>
+      </tr>
+    {% empty %}
+      <tr><td colspan="8" class="p-6 text-center text-slate-400">Активов не найдено</td></tr>
+    {% endfor %}
+    </tbody>
+  </table>
+  {% include "partials/pagination.html" with page_obj=page_obj %}
+</div>
+{% endblock %}

@@ -1,0 +1,35 @@
+{% extends "base.html" %}{% load siem_nav %}
+{% block title %}Событие #{{ event.id }}{% endblock %}
+{% block content %}
+<a href="{% url 'events:list' %}" class="text-sm text-slate-500 hover:underline">← к поиску</a>
+<h1 class="text-xl font-semibold mt-2 mb-4">Событие #{{ event.id }}</h1>
+
+<div class="bg-white border border-slate-200 rounded p-4 text-sm grid grid-cols-2 gap-3 mb-4">
+  <div><span class="text-slate-500">Время:</span> {{ event.ts|date:"d.m.Y H:i:s" }}</div>
+  <div><span class="text-slate-500">Актив:</span>
+    {% if asset %}
+      <a href="{% url 'assets:detail' asset.pk %}" class="text-blue-700 hover:underline">{{ asset.name }}</a>
+    {% else %}—{% endif %}
+  </div>
+  <div><span class="text-slate-500">Источник:</span>
+    {% if source %}
+      <a href="{% url 'sources:detail' source.pk %}" class="text-blue-700 hover:underline">{{ source.name }}</a>
+    {% else %}—{% endif %}
+  </div>
+  <div><span class="text-slate-500">IP:</span>
+    <span class="font-mono">{{ event.data.source.ip|default:"—" }}</span></div>
+  <div><span class="text-slate-500">Страна:</span>
+    {{ event.data.source.geo.country_iso_code|default:"—" }}</div>
+  <div><span class="text-slate-500">Метод:</span>
+    {{ event.data.http.request.method|default:"—" }}</div>
+  <div><span class="text-slate-500">Статус:</span>
+    {{ event.data.http.response.status_code|default:"—" }}</div>
+  <div><span class="text-slate-500">User-Agent:</span>
+    <span class="font-mono text-xs">{{ event.data.user_agent.original|default:"—" }}</span></div>
+  <div class="col-span-2"><span class="text-slate-500">Путь:</span>
+    <span class="font-mono text-xs">{{ event.data.url.path|default:"—" }}</span></div>
+</div>
+
+<h2 class="font-semibold mb-2">Полное содержимое</h2>
+<pre class="bg-slate-900 text-slate-100 rounded p-4 text-xs overflow-x-auto">{{ event.data|pprint }}</pre>
+{% endblock %}

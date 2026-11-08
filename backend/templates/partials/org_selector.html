@@ -1,0 +1,23 @@
+{% comment %}
+  Виджет выбора организации в формах создания.
+  Показывается только в режиме «Все организации». В обычном режиме
+  подставляется hidden-input с текущей организацией.
+  
+  Параметры:
+    name — имя поля (по умолчанию organization)
+    required — bool, по умолчанию true
+{% endcomment %}
+{% if request.all_orgs %}
+<div>
+  <label class="block text-slate-500 mb-1">Организация</label>
+  <select name="{{ name|default:'organization' }}" {% if required|default_if_none:True %}required{% endif %}
+          class="w-full px-3 py-1.5 border border-slate-200 rounded">
+    <option value="">— выберите —</option>
+    {% for o in available_organizations %}
+      <option value="{{ o.id }}">{{ o.name }}</option>
+    {% endfor %}
+  </select>
+</div>
+{% else %}
+  <input type="hidden" name="{{ name|default:'organization' }}" value="{{ current_organization.id }}">
+{% endif %}

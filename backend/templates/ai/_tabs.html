@@ -1,0 +1,14 @@
+<div class="flex gap-2 mb-4 border-b border-slate-200 flex-wrap">
+  <a href="{% url 'ai:list' %}"
+     class="px-4 py-2 text-sm {% if request.resolver_match.url_name == 'list' %}border-b-2 border-slate-900 font-semibold{% else %}text-slate-500{% endif %}">Обзор</a>
+  <a href="{% url 'ai:jobs' %}"
+     class="px-4 py-2 text-sm {% if request.resolver_match.url_name == 'jobs' or request.resolver_match.url_name == 'job_detail' %}border-b-2 border-slate-900 font-semibold{% else %}text-slate-500{% endif %}">Задания</a>
+  <a href="{% url 'ai:providers' %}"
+     class="px-4 py-2 text-sm {% if request.resolver_match.url_name in 'providers,provider_create,provider_edit' %}border-b-2 border-slate-900 font-semibold{% else %}text-slate-500{% endif %}">Провайдеры</a>
+  <a href="{% url 'ai:profiles' %}"
+     class="px-4 py-2 text-sm {% if request.resolver_match.url_name in 'profiles,profile_create,profile_edit' %}border-b-2 border-slate-900 font-semibold{% else %}text-slate-500{% endif %}">Профили</a>
+  <a href="{% url 'ai:bindings' %}"
+     class="px-4 py-2 text-sm {% if request.resolver_match.url_name in 'bindings,binding_create' %}border-b-2 border-slate-900 font-semibold{% else %}text-slate-500{% endif %}">Привязки</a>
+  <a href="{% url 'ai:feedback' %}"
+     class="px-4 py-2 text-sm {% if request.resolver_match.url_name == 'feedback' %}border-b-2 border-slate-900 font-semibold{% else %}text-slate-500{% endif %}">Логирование запросов</a>
+</div>

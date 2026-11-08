@@ -1,0 +1,96 @@
+{% extends "base.html" %}{% load siem_nav %}
+{% block title %}API-токены{% endblock %}
+{% block content %}
+<h1 class="text-xl font-semibold mb-4">API-токены</h1>
+
+{% if messages %}{% for m in messages %}
+  <div class="mb-3 p-2 rounded {% if m.tags == 'error' %}bg-red-50 text-red-800{% else %}bg-green-50 text-green-800{% endif %} text-sm">{{ m }}</div>
+{% endfor %}{% endif %}
+
+{% if new_token_value %}
+<div class="bg-amber-50 border border-amber-300 rounded p-4 mb-4">
+  <div class="text-sm font-semibold mb-1">Новый токен создан</div>
+  <div class="text-xs text-amber-900 mb-2">Скопируйте его сейчас. После ухода со страницы токен больше не будет показан.</div>
+  <code class="block bg-white border border-amber-200 rounded p-2 font-mono text-xs break-all">{{ new_token_value }}</code>
+</div>
+{% endif %}
+
+<form method="post" class="bg-white border border-slate-200 rounded p-4 mb-4 text-sm">
+  {% csrf_token %}
+  <input type="hidden" name="action" value="create">
+  <h2 class="font-semibold mb-2">Создать новый токен</h2>
+  <div class="grid grid-cols-2 gap-3">
+    <div>
+      <label class="block text-slate-500 mb-1">Назначение</label>
+      <input name="name" required placeholder="например, ingest для api-payments"
+             class="w-full px-3 py-1.5 border border-slate-200 rounded">
+    </div>
+    <div>
+      <label class="block text-slate-500 mb-1">Организация</label>
+      <select name="organization" class="w-full px-3 py-1.5 border border-slate-200 rounded">
+        <option value="">— без привязки (весь аккаунт) —</option>
+        {% for org in orgs %}
+          <option value="{{ org.id }}">{{ org.name }}</option>
+        {% endfor %}
+      </select>
+    </div>
+    <div>
+      <label class="block text-slate-500 mb-1">Действителен, дней (0 — бессрочно)</label>
+      <input name="expires_days" type="number" min="0" value="0"
+             class="w-40 px-3 py-1.5 border border-slate-200 rounded">
+    </div>
+    <div>
+      <label class="block text-slate-500 mb-1">Область действия</label>
+      <div class="flex gap-3 text-xs pt-1.5">
+        <label class="inline-flex items-center gap-1"><input type="checkbox" name="scope" value="read" checked> read</label>
+        <label class="inline-flex items-center gap-1"><input type="checkbox" name="scope" value="write"> write</label>
+        <label class="inline-flex items-center gap-1"><input type="checkbox" name="scope" value="ingest"> ingest</label>
+      </div>
+    </div>
+  </div>
+  <button class="mt-3 px-4 py-2 rounded bg-slate-900 text-white">Создать токен</button>
+</form>
+
+<h2 class="font-semibold mb-2">Мои токены</h2>
+<div class="bg-white border border-slate-200 rounded">
+  <table class="text-sm w-full">
+    <thead class="text-left text-slate-600 text-xs uppercase tracking-wide">
+      <tr>
+        <th class="px-3 py-2">Название</th><th>Организация</th><th>Область</th>
+        <th>Создан</th><th>Истекает</th><th>Статус</th><th></th>
+      </tr>
+    </thead>
+    <tbody>
+    {% for t in tokens %}
+      <tr class="border-t border-slate-100">
+        <td class="px-3 py-2">{{ t.name }}</td>
+        <td>{{ t.organization.name|default:"—" }}</td>
+        <td>{{ t.scope|join:", "|default:"—" }}</td>
+        <td>{{ t.created_at|date:"d.m.Y" }}</td>
+        <td>{{ t.expires_at|date:"d.m.Y"|default:"бессрочно" }}</td>
+        <td>
+          {% if t.revoked_at %}
+            <span class="px-2 py-0.5 rounded bg-slate-100 text-slate-600 text-xs">Отозван</span>
+          {% elif t.is_active %}
+            <span class="px-2 py-0.5 rounded bg-green-100 text-green-800 text-xs">Активен</span>
+          {% else %}
+            <span class="px-2 py-0.5 rounded bg-amber-100 text-amber-800 text-xs">Истёк</span>
+          {% endif %}
+        </td>
+        <td class="text-right pr-3">
+          {% if not t.revoked_at %}
+            <form method="post" onsubmit="return confirm('Отозвать токен?')">{% csrf_token %}
+              <input type="hidden" name="action" value="revoke">
+              <input type="hidden" name="token_id" value="{{ t.id }}">
+              <button class="text-red-600 hover:underline text-xs">Отозвать</button>
+            </form>
+          {% endif %}
+        </td>
+      </tr>
+    {% empty %}
+      <tr><td colspan="7" class="p-6 text-center text-slate-400">Токенов пока нет</td></tr>
+    {% endfor %}
+    </tbody>
+  </table>
+</div>
+{% endblock %}

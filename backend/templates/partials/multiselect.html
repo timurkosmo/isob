@@ -1,0 +1,62 @@
+{% comment %}
+  Параметры:
+    name     — имя GET-параметра
+    label    — подпись кнопки (пустое состояние)
+    options  — список кортежей (value, label)
+    selected — JSON-массив выбранных значений (через |jsonify)
+    width    — tailwind-класс ширины, по умолчанию w-56
+{% endcomment %}
+<div x-data='{
+       open: false,
+       q: "",
+       selected: {{ selected|default:"[]"|safe }},
+       labels: {
+         {% for value, text in options %}"{{ value|escapejs }}": "{{ text|escapejs }}"{% if not forloop.last %},{% endif %}{% endfor %}
+       },
+       labelOf(v){ return this.labels[v] || v; },
+       toggle(v){
+         const i = this.selected.indexOf(v);
+         if (i === -1) this.selected.push(v);
+         else this.selected.splice(i, 1);
+       }
+     }'
+     class="relative {{ width|default:'w-56' }}">
+  <button type="button" @click="open = !open"
+          class="w-full flex items-center justify-between gap-2 px-3 py-1.5 border border-slate-200 bg-white rounded text-sm hover:bg-slate-50">
+    <span class="truncate text-slate-700">
+      <template x-if="selected.length === 0"><span class="text-slate-400">{{ label }}</span></template>
+      <template x-if="selected.length === 1"><span x-text="labelOf(selected[0])"></span></template>
+      <template x-if="selected.length > 1"><span><span x-text="selected.length"></span> выбрано</span></template>
+    </span>
+    <span class="text-slate-400">▾</span>
+  </button>
+
+  <template x-for="v in selected" :key="v">
+    <input type="hidden" name="{{ name }}" :value="v">
+  </template>
+
+  <div x-show="open" x-cloak @click.outside="open = false"
+       class="absolute z-30 mt-1 w-full bg-white border border-slate-200 rounded shadow-lg">
+    <div class="p-2 border-b border-slate-100">
+      <input type="search" x-model="q" placeholder="Поиск…" @click.stop
+             class="w-full px-2 py-1 border border-slate-200 rounded text-xs">
+    </div>
+    <div class="max-h-60 overflow-y-auto py-1">
+      {% for value, text in options %}
+        <label class="flex items-center gap-2 px-3 py-1 hover:bg-slate-50 cursor-pointer text-sm"
+               x-show="'{{ text|escapejs }}'.toLowerCase().includes(q.toLowerCase()) || '{{ value|escapejs }}'.toLowerCase().includes(q.toLowerCase())">
+          <input type="checkbox" value="{{ value }}"
+                 :checked="selected.indexOf('{{ value|escapejs }}') !== -1"
+                 @change="toggle('{{ value|escapejs }}')">
+          <span class="truncate">{{ text }}</span>
+        </label>
+      {% endfor %}
+    </div>
+    <div class="p-2 border-t border-slate-100 flex items-center justify-between text-xs">
+      <button type="button" @click="selected = []"
+              class="text-slate-500 hover:text-slate-900">Очистить</button>
+      <button type="button" @click="open = false"
+              class="px-2 py-1 rounded bg-slate-900 text-white">Применить</button>
+    </div>
+  </div>
+</div>

@@ -1,0 +1,121 @@
+{% extends "base.html" %}{% load siem_nav %}
+{% block title %}Новая привязка ИИ-профиля{% endblock %}
+{% block content %}
+<a href="{% url 'ai:bindings' %}" class="text-sm text-slate-500 hover:underline">← к привязкам</a>
+<h1 class="text-xl font-semibold mt-2 mb-4">Новая привязка</h1>
+
+{% if messages %}{% for m in messages %}
+  <div class="mb-3 p-2 rounded {% if m.tags == 'error' %}bg-red-50 text-red-800{% else %}bg-green-50 text-green-800{% endif %} text-sm">{{ m }}</div>
+{% endfor %}{% endif %}
+
+<form method="post"
+      class="bg-white border border-slate-200 rounded p-4 max-w-2xl space-y-3 text-sm"
+      x-data='{
+        scope: "{% if preselect_source %}source{% else %}platform_task{% endif %}",
+        taskOptionsEmpty: {{ task_options|length }} === 0,
+        sourceOptionsEmpty: {{ source_options|length }} === 0,
+        orgDefaultTaken: {{ has_org_default|yesno:"true,false" }}
+      }'>
+  {% csrf_token %}
+  {% include "partials/org_selector.html" %}
+
+  <div>
+    <label class="block text-slate-500 mb-1">Область применения</label>
+    <select name="scope" x-model="scope" class="w-full px-3 py-1.5 border border-slate-200 rounded">
+      <option value="platform_task">Задача платформы</option>
+      <option value="source">Источник данных</option>
+      <option value="organization_default">Дефолт организации</option>
+    </select>
+    <p class="text-xs text-slate-400 mt-1">
+      <strong>Задача платформы</strong> — профиль для конкретного типа задачи ИИ (сводка, классификация и т. д.).
+      <strong>Источник</strong> — профиль для событий конкретного источника.
+      <strong>Дефолт организации</strong> — резервный вариант, если ничего другого не нашлось.
+    </p>
+  </div>
+
+  <div x-show="scope === 'platform_task'" x-cloak>
+    <label class="block text-slate-500 mb-1">Задача</label>
+    {% if task_options %}
+      <select name="task_kind" class="w-full px-3 py-1.5 border border-slate-200 rounded">
+        {% for k, label in task_options %}
+          <option value="{{ k }}" {% if preselect_task == k %}selected{% endif %}>{{ label }}</option>
+        {% endfor %}
+      </select>
+      <p class="text-xs text-slate-400 mt-1">
+        Задачи, у которых уже есть привязка, в списке не показаны.
+      </p>
+    {% else %}
+      <div class="p-2 bg-amber-50 text-amber-800 text-xs rounded">
+        Для всех задач платформы уже есть привязки. Удалите существующую в списке
+        привязок, чтобы создать новую.
+      </div>
+    {% endif %}
+  </div>
+
+  <div x-show="scope === 'source'" x-cloak>
+    <label class="block text-slate-500 mb-1">Источник</label>
+    {% if source_options %}
+      <select name="source" class="w-full px-3 py-1.5 border border-slate-200 rounded">
+        <option value="">— выберите —</option>
+        {% for pk, name in source_options %}
+          <option value="{{ pk }}" {% if preselect_source == pk|stringformat:'s' %}selected{% endif %}>{{ name }}</option>
+        {% endfor %}
+      </select>
+      <p class="text-xs text-slate-400 mt-1">
+        Источники, у которых уже есть привязка, в списке не показаны.
+      </p>
+    {% else %}
+      <div class="p-2 bg-amber-50 text-amber-800 text-xs rounded">
+        У всех источников уже есть привязки.
+      </div>
+    {% endif %}
+  </div>
+
+  <div x-show="scope === 'organization_default'" x-cloak>
+    {% if has_org_default %}
+      <div class="p-2 bg-amber-50 text-amber-800 text-xs rounded">
+        Дефолт организации уже настроен. Удалите существующий, чтобы создать новый.
+      </div>
+    {% else %}
+      <div class="p-2 bg-slate-50 text-slate-600 text-xs rounded">
+        Будет использован, если не нашлось привязки по задаче или источнику.
+      </div>
+    {% endif %}
+  </div>
+
+  <div>
+    <label class="block text-slate-500 mb-1">Профиль</label>
+    <select name="profile" required class="w-full px-3 py-1.5 border border-slate-200 rounded">
+      <option value="">— выберите —</option>
+      {% for p in profiles %}
+        <option value="{{ p.pk }}">{{ p.name }} — {{ p.get_task_kind_display }} ({{ p.model_name }})</option>
+      {% endfor %}
+    </select>
+    {% if not profiles %}
+      <p class="text-xs text-red-700 mt-1">
+        Нет включённых профилей. Сначала создайте профиль.
+      </p>
+    {% endif %}
+  </div>
+
+  <div>
+    <label class="block text-slate-500 mb-1">Приоритет</label>
+    <input name="priority" type="number" min="1" max="1000" value="10"
+           class="w-32 px-3 py-1.5 border border-slate-200 rounded">
+    <p class="text-xs text-slate-400 mt-1">
+      Чем выше число, тем приоритетнее при выборе профиля для задания.
+    </p>
+  </div>
+
+  <label class="inline-flex items-center gap-2">
+    <input type="checkbox" name="enabled" checked>
+    <span>Привязка включена</span>
+  </label>
+
+  <div class="flex gap-2 pt-2">
+    <button class="px-4 py-2 rounded bg-slate-900 text-white">Создать</button>
+    <a href="{% url 'ai:bindings' %}"
+       class="px-4 py-2 rounded border border-slate-200">Отмена</a>
+  </div>
+</form>
+{% endblock %}

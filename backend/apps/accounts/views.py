@@ -1,0 +1,206 @@
+from django.contrib import messages
+from django.contrib.auth import update_session_auth_hash
+from django.contrib.auth.decorators import login_required, user_passes_test
+from django.http import HttpResponseBadRequest, HttpResponseForbidden
+from django.shortcuts import redirect, render, get_object_or_404
+from django.utils import timezone
+from django.utils.text import slugify
+
+from .models import Organization, Membership, Role, User, APIToken
+
+
+def _platform_staff(u):
+    return u.is_authenticated and u.is_platform_staff
+
+
+@login_required
+def switch_organization(request):
+    if request.method != "POST":
+        return HttpResponseBadRequest("POST only")
+    raw = request.POST.get("org_id", "")
+    # Специальный режим: все доступные организации
+    if raw == "all":
+        request.session["org_id"] = None
+        request.session["all_orgs"] = True
+        return redirect(request.META.get("HTTP_REFERER", "/"))
+    try:
+        org_id = int(raw)
+    except ValueError:
+        return HttpResponseBadRequest("Bad org_id")
+    if request.user.is_platform_staff:
+        allowed = set(Organization.objects.values_list("id", flat=True))
+    else:
+        allowed = set(request.user.memberships.values_list("organization_id", flat=True))
+    if org_id not in allowed:
+        return HttpResponseForbidden("Нет доступа")
+    request.session["org_id"] = org_id
+    request.session["all_orgs"] = False
+    return redirect(request.META.get("HTTP_REFERER", "/"))
+
+
+# -------- Профиль --------
+
+@login_required
+def profile(request):
+    if request.method == "POST":
+        action = request.POST.get("action")
+        if action == "update_profile":
+            u = request.user
+            u.first_name = request.POST.get("first_name", "").strip()
+            u.last_name  = request.POST.get("last_name",  "").strip()
+            u.email      = request.POST.get("email", "").strip()
+            u.save(update_fields=["first_name", "last_name", "email"])
+            messages.success(request, "Профиль обновлён")
+        elif action == "change_password":
+            old = request.POST.get("old_password", "")
+            new = request.POST.get("new_password", "")
+            new2 = request.POST.get("new_password_confirm", "")
+            if not request.user.check_password(old):
+                messages.error(request, "Текущий пароль указан неверно")
+            elif new != new2:
+                messages.error(request, "Новые пароли не совпадают")
+            elif len(new) < 8:
+                messages.error(request, "Минимальная длина пароля — 8 символов")
+            else:
+                request.user.set_password(new)
+                request.user.save()
+                update_session_auth_hash(request, request.user)
+                messages.success(request, "Пароль изменён")
+        return redirect("accounts:profile")
+    return render(request, "accounts/profile.html")
+
+
+# -------- API-токены --------
+
+@login_required
+def tokens(request):
+    new_token_value = None
+    if request.method == "POST":
+        action = request.POST.get("action")
+        if action == "create":
+            name   = request.POST.get("name", "").strip() or "без названия"
+            org_id = request.POST.get("organization") or None
+            scope  = request.POST.getlist("scope")
+            expires_days = int(request.POST.get("expires_days") or 0)
+            expires_at = (timezone.now() + timezone.timedelta(days=expires_days)
+                          if expires_days > 0 else None)
+
+            # проверим, что у пользователя есть доступ к указанной орг
+            if org_id:
+                org_id = int(org_id)
+                if not (request.user.is_platform_staff
+                        or request.user.memberships.filter(organization_id=org_id).exists()):
+                    return HttpResponseForbidden("Нет доступа к организации")
+
+            t = APIToken.objects.create(
+                user=request.user,
+                organization_id=org_id,
+                name=name,
+                scope=scope,
+                token=APIToken.generate(),
+                expires_at=expires_at,
+            )
+            new_token_value = t.token
+            messages.success(request, "Токен создан. Скопируйте его сейчас: "
+                                      "больше он показан не будет.")
+        elif action == "revoke":
+            t = get_object_or_404(APIToken, pk=int(request.POST["token_id"]),
+                                  user=request.user)
+            t.revoked_at = timezone.now()
+            t.save(update_fields=["revoked_at"])
+            messages.success(request, "Токен отозван")
+
+    tokens = APIToken.objects.filter(user=request.user).order_by("-created_at")
+    # для выбора орг при создании
+    if request.user.is_platform_staff:
+        orgs = Organization.objects.filter(is_active=True).order_by("name")
+    else:
+        orgs = [m.organization for m in
+                request.user.memberships.filter(organization__is_active=True)
+                .select_related("organization").order_by("organization__name")]
+
+    return render(request, "accounts/tokens.html", {
+        "tokens": tokens,
+        "orgs":   orgs,
+        "new_token_value": new_token_value,
+    })
+
+
+# -------- Организации (платформенные админы) --------
+
+@user_passes_test(_platform_staff)
+def org_list(request):
+    from django.db.models import Count, Q
+    from siem_core.pagination import paginate
+    qs = Organization.objects.annotate(members_count=Count("memberships"))
+    f = {"q": request.GET.get("q", ""), "status": request.GET.getlist("status")}
+    if f["q"]:
+        qs = qs.filter(Q(name__icontains=f["q"]) | Q(slug__icontains=f["q"]))
+    if f["status"]:
+        if "active" in f["status"] and "disabled" not in f["status"]:
+            qs = qs.filter(is_active=True)
+        elif "disabled" in f["status"] and "active" not in f["status"]:
+            qs = qs.filter(is_active=False)
+    page_obj = paginate(request, qs.order_by("name"), per_page=50)
+    return render(request, "accounts/org_list.html", {
+        "page_obj": page_obj,
+        "orgs":     page_obj.object_list,
+        "filters":  f,
+        "status_options": [("active","Активна"), ("disabled","Отключена")],
+    })
+
+
+@user_passes_test(_platform_staff)
+def org_create(request):
+    if request.method == "POST":
+        name = request.POST.get("name", "").strip()
+        slug = request.POST.get("slug", "").strip() or slugify(name)
+        if not name or not slug:
+            messages.error(request, "Укажите имя и slug")
+        elif Organization.objects.filter(slug=slug).exists():
+            messages.error(request, f"Организация со slug '{slug}' уже существует")
+        else:
+            org = Organization.objects.create(name=name, slug=slug)
+            Membership.objects.get_or_create(
+                user=request.user, organization=org,
+                defaults={"role": Role.OWNER})
+            messages.success(request, f"Организация '{org.name}' создана")
+            return redirect("accounts:org_detail", pk=org.pk)
+    return render(request, "accounts/org_form.html")
+
+
+@user_passes_test(_platform_staff)
+def org_detail(request, pk):
+    org = get_object_or_404(Organization, pk=pk)
+    members = (Membership.objects.filter(organization=org)
+               .select_related("user").order_by("user__username"))
+    return render(request, "accounts/org_detail.html",
+                  {"org": org, "members": members, "roles": Role.choices})
+
+
+@user_passes_test(_platform_staff)
+def org_members(request, pk):
+    org = get_object_or_404(Organization, pk=pk)
+    if request.method == "POST":
+        action = request.POST.get("action")
+        if action == "add":
+            username = request.POST.get("username", "").strip()
+            role     = request.POST.get("role", Role.VIEWER)
+            try:
+                user = User.objects.get(username=username)
+                Membership.objects.update_or_create(
+                    user=user, organization=org,
+                    defaults={"role": role})
+                messages.success(request, f"{username} добавлен как {role}")
+            except User.DoesNotExist:
+                messages.error(request, f"Пользователь '{username}' не найден")
+        elif action == "remove":
+            mid = int(request.POST.get("membership_id"))
+            Membership.objects.filter(id=mid, organization=org).delete()
+            messages.success(request, "Участник удалён")
+        elif action == "change_role":
+            mid  = int(request.POST.get("membership_id"))
+            role = request.POST.get("role")
+            Membership.objects.filter(id=mid, organization=org).update(role=role)
+            messages.success(request, "Роль изменена")
+    return redirect("accounts:org_detail", pk=pk)

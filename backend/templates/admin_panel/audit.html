@@ -1,0 +1,63 @@
+{% extends "base.html" %}{% load siem_nav %}{% load siem_filters %}
+{% block title %}Администрирование — аудит{% endblock %}
+{% block content %}
+<div class="flex items-center gap-2 mb-2">
+  <h1 class="text-xl font-semibold">Администрирование</h1>
+  {% include "partials/section_help.html" with key="admin_panel" %}
+</div>
+{% include "admin_panel/_tabs.html" %}
+
+<form method="get" class="flex flex-wrap gap-2 mb-4 bg-white p-3 border border-slate-200 rounded">
+  {% include "partials/org_filter.html" %}
+  <input name="action" value="{{ filters.action }}" placeholder="Действие (login, create...)"
+         class="px-3 py-1.5 border border-slate-200 rounded text-sm w-56">
+  {% include "partials/multiselect.html" with name="object_type" label="Тип объекта" options=object_type_options selected=filters.object_type|jsonify %}
+  <input name="user" value="{{ filters.user }}" placeholder="ID пользователя"
+         class="px-3 py-1.5 border border-slate-200 rounded text-sm w-36">
+  <select name="range" class="px-3 py-1.5 border border-slate-200 rounded text-sm">
+    <option value="">Любой период</option>
+    <option value="1h"  {% if filters.range == '1h' %}selected{% endif %}>1 час</option>
+    <option value="24h" {% if filters.range == '24h' %}selected{% endif %}>24 часа</option>
+    <option value="7d"  {% if filters.range == '7d' %}selected{% endif %}>7 дней</option>
+    <option value="30d" {% if filters.range == '30d' %}selected{% endif %}>30 дней</option>
+  </select>
+  {% include "partials/filter_apply_button.html" %}
+  {% if filters.action or filters.object_type or filters.user or filters.range %}
+    <a href="{% url 'admin_panel:audit' %}"
+       class="px-3 py-1.5 rounded border border-slate-200 text-sm">Сброс</a>
+  {% endif %}
+</form>
+
+<div class="bg-white border border-slate-200 rounded">
+  <table class="text-sm w-full">
+    <thead class="text-left text-slate-600 text-xs uppercase tracking-wide">
+      <tr>
+        <th class="px-3 py-2">Время</th><th>Org</th><th>Пользователь</th>
+        <th>Действие</th><th>Объект</th><th>Payload</th>
+      </tr>
+    </thead>
+    <tbody>
+    {% for e in entries %}
+      <tr class="border-t border-slate-100 hover:bg-slate-50">
+        <td class="px-3 py-1.5">{{ e.created_at|date:"d.m.Y H:i:s" }}</td>
+        <td>{{ e.organization_id|default:"—" }}</td>
+        <td>
+          {% if e.user_id %}<a href="{% filter_url user=e.user_id %}" class="text-blue-700 hover:underline">{{ e.user_id }}</a>{% else %}—{% endif %}
+        </td>
+        <td class="text-xs font-mono">
+          <a href="{% filter_url action=e.action %}" class="text-blue-700 hover:underline">{{ e.action }}</a>
+        </td>
+        <td>
+          {% if e.object_type %}<a href="{% filter_url object_type=e.object_type %}" class="text-blue-700 hover:underline">{{ e.object_type }}</a>#{{ e.object_id }}{% else %}—{% endif %}
+        </td>
+        <td class="text-xs font-mono text-slate-500 max-w-[400px] truncate"
+            title="{{ e.payload }}">{{ e.payload }}</td>
+      </tr>
+    {% empty %}
+      <tr><td colspan="6" class="p-6 text-center text-slate-400">Записей аудита нет</td></tr>
+    {% endfor %}
+    </tbody>
+  </table>
+  {% include "partials/pagination.html" with page_obj=page_obj %}
+</div>
+{% endblock %}

@@ -1,0 +1,87 @@
+{% extends "base.html" %}{% load siem_nav %}
+{% block title %}{{ list.name }}{% endblock %}
+{% block content %}
+{% has_perm "manage_lists" as can_manage %}
+<a href="{% url 'lists:list' %}" class="text-sm text-slate-500 hover:underline">← к списку</a>
+<div class="flex items-start justify-between mt-2 mb-4">
+  <h1 class="text-xl font-semibold">{{ list.name }}</h1>
+  {% if can_manage %}
+  <div class="flex gap-2">
+    <a href="{% url 'lists:edit' list.pk %}"
+       class="px-3 py-1.5 rounded border border-slate-300 text-sm">Редактировать</a>
+    <form method="post" action="{% url 'lists:delete' list.pk %}"
+          onsubmit="return confirm('Удалить список со всеми записями?')">{% csrf_token %}
+      <button class="px-3 py-1.5 rounded border border-red-300 text-red-700 text-sm">Удалить</button>
+    </form>
+  </div>
+  {% endif %}
+</div>
+
+{% if messages %}{% for m in messages %}
+  <div class="mb-3 p-2 rounded bg-green-50 text-green-800 text-sm">{{ m }}</div>
+{% endfor %}{% endif %}
+
+<div class="bg-white border border-slate-200 rounded p-4 text-sm grid grid-cols-2 gap-3 mb-4">
+  <div><span class="text-slate-500">Тип:</span> {{ list.get_kind_display }}</div>
+  <div><span class="text-slate-500">TTL по умолчанию:</span>
+    {% if list.default_ttl_seconds %}{{ list.default_ttl_seconds }} с{% else %}—{% endif %}</div>
+  <div class="col-span-2"><span class="text-slate-500">Описание:</span>
+    {{ list.description|default:"—" }}</div>
+</div>
+
+{% if can_manage %}
+<div class="bg-white border border-slate-200 rounded p-4 mb-4 text-sm">
+  <h2 class="font-semibold mb-2">Добавить записи</h2>
+  <form method="post" action="{% url 'lists:entry_add' list.pk %}" class="space-y-2">
+    {% csrf_token %}
+    <textarea name="values" rows="4" required
+              placeholder="По одному значению в строке"
+              class="w-full px-3 py-1.5 border border-slate-200 rounded font-mono text-xs"></textarea>
+    <div class="flex gap-2 items-end">
+      <div>
+        <label class="block text-xs text-slate-500 mb-1">TTL, секунд (0 — бессрочно)</label>
+        <input name="ttl_seconds" type="number" min="0"
+               value="{{ list.default_ttl_seconds }}"
+               class="px-3 py-1.5 border border-slate-200 rounded text-sm w-40">
+      </div>
+      <button class="px-3 py-1.5 rounded bg-slate-900 text-white text-sm">Добавить</button>
+    </div>
+  </form>
+</div>
+{% endif %}
+
+<h2 class="font-semibold mb-2">Записи ({{ entries|length }})</h2>
+<div class="bg-white border border-slate-200 rounded">
+  <table class="text-sm w-full">
+    <thead class="text-left text-slate-600 text-xs uppercase tracking-wide">
+      <tr>
+        <th class="px-3 py-2">Значение</th>
+        <th>Добавил</th>
+        <th>Создана</th>
+        <th>Истекает</th>
+        {% if can_manage %}<th></th>{% endif %}
+      </tr>
+    </thead>
+    <tbody>
+    {% for e in entries %}
+      <tr class="border-t border-slate-100">
+        <td class="px-3 py-2 font-mono text-xs">{{ e.value }}</td>
+        <td class="text-slate-500">{{ e.added_by|default:"—" }}</td>
+        <td>{{ e.created_at|date:"d.m.Y H:i" }}</td>
+        <td>{{ e.expires_at|date:"d.m.Y H:i"|default:"—" }}</td>
+        {% if can_manage %}
+        <td class="text-right pr-3">
+          <form method="post" action="{% url 'lists:entry_delete' e.pk %}"
+                onsubmit="return confirm('Удалить запись?')">{% csrf_token %}
+            <button class="text-red-600 hover:underline text-xs">×</button>
+          </form>
+        </td>
+        {% endif %}
+      </tr>
+    {% empty %}
+      <tr><td colspan="5" class="p-6 text-center text-slate-400">Записей пока нет</td></tr>
+    {% endfor %}
+    </tbody>
+  </table>
+</div>
+{% endblock %}

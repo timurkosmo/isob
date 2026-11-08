@@ -1,0 +1,76 @@
+import json
+from django.contrib.auth.decorators import login_required
+from django.shortcuts import render
+
+from apps.tenancy.scoping import scoped
+from apps.alerts.models import Alert
+from apps.incidents.models import Incident
+from apps.integrations.models import Integration
+from apps.assets.models import Asset
+from apps.events.store import EventStore
+from siem_core.time_range import parse as parse_time_range
+
+
+def _org_ids(request):
+    if request.all_orgs:
+        return [o.id for o in request.available_organizations]
+    if request.organization:
+        return [request.organization.id]
+    return []
+
+
+@login_required
+def dashboard(request):
+    if not request.organization and not request.all_orgs:
+        return render(request, "dashboard/no_org.html")
+
+    tr = parse_time_range(request)
+    severity = request.GET.get("severity", "")
+
+    alerts = scoped(Alert, request).filter(created_at__gte=tr["since"],
+                                            created_at__lte=tr["until"])
+    if severity:
+        alerts = alerts.filter(severity=severity)
+
+    incidents    = scoped(Incident, request)
+    integrations = scoped(Integration, request)
+    assets       = scoped(Asset, request)
+
+    org_ids = _org_ids(request)
+    store = EventStore()
+    histogram = store.histogram(org_ids,
+                                 {"since": tr["since"], "until": tr["until"]},
+                                 buckets=48) if org_ids else []
+    max_n = max((b["n"] for b in histogram), default=0)
+    facets = store.facets(org_ids,
+                          {"since": tr["since"], "until": tr["until"]}) if org_ids else {}
+    events_total = sum(b["n"] for b in histogram) if histogram else 0
+
+    ctx = {
+        "filters": {
+            "range":   tr["range"],
+            "from_ms": tr["from_ms"],
+            "to_ms":   tr["to_ms"],
+            "refresh": tr["refresh"],
+            "severity": severity,
+        },
+        "cards": {
+            "critical": alerts.filter(severity="critical").count(),
+            "high":     alerts.filter(severity="high").count(),
+            "medium":   alerts.filter(severity="medium").count(),
+            "low":      alerts.filter(severity="low").count(),
+            "incidents_open": incidents.exclude(status__in=["closed","false"]).count(),
+            "incidents_unassigned": incidents.filter(assignee__isnull=True)
+                                             .exclude(status__in=["closed","false"]).count(),
+            "integrations_problem": integrations.exclude(state="ok").count(),
+            "assets_total": assets.count(),
+            "events_total": events_total,
+        },
+        "histogram":      histogram,
+        "histogram_json": json.dumps(histogram, default=str, ensure_ascii=False),
+        "max_n":        max_n,
+        "facets":       facets,
+        "recent_alerts": (alerts.select_related("rule", "asset", "organization")
+                                .order_by("-created_at")[:20]),
+    }
+    return render(request, "dashboard/overview.html", ctx)

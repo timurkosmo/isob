@@ -1,0 +1,45 @@
+{% extends "base.html" %}{% load siem_nav %}
+{% block title %}Правообладатели{% endblock %}
+{% block content %}
+<div class="flex items-center gap-2 mb-4">
+  <h1 class="text-xl font-semibold">Правообладатели</h1>
+</div>
+
+<section class="bg-white border border-slate-200 rounded p-4 mb-4 text-sm leading-relaxed">
+  <p>
+    <strong>{{ brand.full_name }} «{{ brand.name }}»</strong> разработана ИТ-интегратором
+    <a href="{{ brand.company_url }}" target="_blank" rel="noopener"
+       class="text-blue-700 hover:underline">{{ brand.company }}</a>.
+    Исключительное право на программу для ЭВМ принадлежит
+    ООО «ВИС.центр» и используется в соответствии с Лицензионным соглашением.
+  </p>
+  <p class="mt-2 text-slate-600">
+    Все перечисленные компоненты распространяются по лицензиям, разрешающим
+    использование в составе коммерческого программного продукта.
+  </p>
+</section>
+
+<h2 class="font-semibold mb-2 text-sm text-slate-700">Используемые компоненты</h2>
+<div class="bg-white border border-slate-200 rounded">
+  <table class="text-sm w-full">
+    <thead class="text-left text-slate-600 text-xs uppercase tracking-wide">
+      <tr>
+        <th class="px-3 py-2 w-56">Компонент</th>
+        <th class="w-72">Правообладатель</th>
+        <th class="w-56">Лицензия</th>
+        <th>Назначение в системе</th>
+      </tr>
+    </thead>
+    <tbody>
+    {% for name, holder, license, purpose in components %}
+      <tr class="border-t border-slate-100 hover:bg-slate-50">
+        <td class="px-3 py-2 font-medium">{{ name }}</td>
+        <td class="text-slate-700">{{ holder }}</td>
+        <td class="text-xs text-slate-600 font-mono">{{ license }}</td>
+        <td class="text-slate-600">{{ purpose }}</td>
+      </tr>
+    {% endfor %}
+    </tbody>
+  </table>
+</div>
+{% endblock %}

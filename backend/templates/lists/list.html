@@ -1,0 +1,70 @@
+{% extends "base.html" %}{% load siem_nav %}{% load siem_filters %}
+{% block title %}Табличные списки{% endblock %}
+{% block content %}
+{% has_perm "manage_lists" as can_manage %}
+<div class="flex items-center gap-2 mb-4">
+  <h1 class="text-xl font-semibold">Табличные списки</h1>
+  {% include "partials/section_help.html" with key="lists" %}
+  <div class="flex-1"></div>
+  {% if can_manage %}
+    <a href="{% url 'lists:create' %}"
+       class="inline-flex items-center gap-1 text-sm text-blue-700 hover:underline">
+      {% include "partials/icons.html" with name="plus" %} Создать
+    </a>
+  {% endif %}
+</div>
+
+{% if messages %}{% for m in messages %}
+  <div class="mb-3 p-2 rounded bg-green-50 text-green-800 text-sm">{{ m }}</div>
+{% endfor %}{% endif %}
+
+<form method="get" class="flex flex-wrap gap-2 mb-4 bg-white p-3 border border-slate-200 rounded">
+  {% include "partials/org_filter.html" %}
+  <input name="q" value="{{ filters.q }}" placeholder="Поиск по имени"
+         class="px-3 py-1.5 border border-slate-200 rounded text-sm w-64">
+  {% include "partials/multiselect.html" with name="kind" label="Тип" options=kinds selected=filters.kind|jsonify %}
+  {% include "partials/filter_apply_button.html" %}
+  {% if filters.q or filters.kind %}
+    <a href="{% url 'lists:list' %}" class="px-3 py-1.5 rounded border border-slate-200 text-sm">Сброс</a>
+  {% endif %}
+</form>
+
+<div class="bg-white border border-slate-200 rounded">
+  <table class="text-sm w-full">
+    <thead class="text-left text-slate-600 text-xs uppercase tracking-wide">
+      <tr>
+        <th class="px-3 py-2">Имя</th>
+        {% if request.all_orgs %}<th>Компания</th>{% endif %}
+        <th>Тип</th><th>Записей</th><th>TTL по умолчанию</th>
+      </tr>
+    </thead>
+    <tbody>
+    {% for l in lists %}
+      <tr class="border-t border-slate-100 hover:bg-slate-50">
+        <td class="px-3 py-2">
+          <a href="{% url 'lists:detail' l.pk %}" class="text-blue-700 hover:underline">{{ l.name }}</a>
+          {% if l.description %}
+            <div class="text-xs text-slate-400">{{ l.description|truncatechars:70 }}</div>
+          {% endif %}
+        </td>
+        {% if request.all_orgs %}
+          <td class="text-slate-500">{{ l.organization.name }}</td>
+        {% endif %}
+        <td>
+          <a href="{% filter_url kind=l.kind %}" class="text-blue-700 hover:underline">
+            {{ l.get_kind_display }}
+          </a>
+        </td>
+        <td>{{ l.entries_count }}</td>
+        <td>
+          {% if l.default_ttl_seconds %}{{ l.default_ttl_seconds }} с{% else %}—{% endif %}
+        </td>
+      </tr>
+    {% empty %}
+      <tr><td colspan="5" class="p-6 text-center text-slate-400">Списков не найдено</td></tr>
+    {% endfor %}
+    </tbody>
+  </table>
+  {% include "partials/pagination.html" with page_obj=page_obj %}
+</div>
+{% endblock %}

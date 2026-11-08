@@ -1,0 +1,67 @@
+{% load static %}{% load siem_nav %}<!doctype html>
+<html lang="ru">
+<head>
+  <meta charset="utf-8">
+  <title>{% block title %}SIEM{% endblock %} — {{ brand.name }}</title>
+  <link rel="icon" type="image/svg+xml" href="{% static 'img/favicon.svg' %}">
+  <link rel="apple-touch-icon" href="{% static 'img/favicon.svg' %}">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <script defer src="https://cdn.jsdelivr.net/npm/alpinejs@3.14.1/dist/cdn.min.js"></script>
+  <script src="https://cdn.tailwindcss.com"></script>
+  <style>
+    [x-cloak]{display:none!important}
+    main.no-anim, main.no-anim * { transition: none !important; }
+
+    /* Прилипающие заголовки таблиц в списках */
+    main table thead,
+    main table thead tr,
+    main table thead th {
+      position: sticky !important;
+      top: 3.5rem;            /* высота фикс-хедера = h-14 */
+      z-index: 20;
+      background: #f1f5f9 !important;
+    }
+    main table thead th {
+      padding-top: 0.5rem;
+      padding-bottom: 0.5rem;
+      box-shadow: inset 0 -1px 0 #e2e8f0;
+      font-size: 0.75rem;         /* text-xs */
+      font-weight: 500;
+      text-transform: uppercase;
+      letter-spacing: 0.025em;
+      color: #475569;             /* slate-600 */
+    }
+    main table tbody td {
+      font-size: 0.875rem;        /* text-sm */
+    }
+    main table tbody td.mono,
+    main table tbody td .mono {
+      font-family: ui-monospace, SFMono-Regular, Menlo, Monaco, Consolas, monospace;
+      font-size: 0.75rem;
+    }
+  </style>
+</head>
+<body class="bg-slate-50 text-slate-800"
+      x-data="{ sidebarCollapsed: localStorage.getItem('sidebar_collapsed') === '1' }"
+      x-init="$watch('sidebarCollapsed', v => localStorage.setItem('sidebar_collapsed', v ? '1' : '0'))">
+
+  <header class="fixed top-0 inset-x-0 z-40 h-14 bg-white border-b border-slate-200">
+    {% include "partials/topbar.html" %}
+  </header>
+
+  <aside :class="sidebarCollapsed ? 'w-14' : 'w-60'"
+         class="fixed left-0 top-14 bottom-0 z-30
+                bg-white border-r border-slate-200
+                transition-[width] duration-150 overflow-y-auto">
+    {% include "partials/sidebar.html" %}
+  </aside>
+
+  <main :class="sidebarCollapsed ? 'ml-14' : 'ml-60'"
+        class="no-anim pt-14 min-h-screen flex flex-col">
+    <div class="flex-1 p-6">
+      {% block content %}{% endblock %}
+    </div>
+    {% include "partials/footer.html" %}
+  </main>
+</body>
+</html>

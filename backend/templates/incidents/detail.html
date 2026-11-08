@@ -1,0 +1,414 @@
+{% extends "base.html" %}{% load siem_nav %}
+{% block title %}{{ incident.number }} — {{ incident.title }}{% endblock %}
+{% block content %}
+{% has_perm "handle_incidents" as can_handle %}
+{% has_perm "close_incidents" as can_close %}
+{% has_perm "view_ai" as can_ai %}
+
+<a href="{% url 'incidents:list' %}" class="text-sm text-slate-500 hover:underline">← к списку</a>
+
+<div class="flex items-start justify-between mt-2 mb-4 gap-4">
+  <div>
+    <div class="flex items-center gap-2 mb-1">
+      <span class="font-mono text-xs text-slate-500">{{ incident.number }}</span>
+      {% if incident.priority == 'p1' %}<span class="px-2 py-0.5 rounded bg-red-100 text-red-800 text-xs">{{ incident.get_priority_display }}</span>
+      {% elif incident.priority == 'p2' %}<span class="px-2 py-0.5 rounded bg-orange-100 text-orange-800 text-xs">{{ incident.get_priority_display }}</span>
+      {% elif incident.priority == 'p3' %}<span class="px-2 py-0.5 rounded bg-amber-100 text-amber-800 text-xs">{{ incident.get_priority_display }}</span>
+      {% else %}<span class="px-2 py-0.5 rounded bg-slate-100 text-slate-600 text-xs">{{ incident.get_priority_display }}</span>{% endif %}
+
+      {% if incident.status == 'closed' %}
+        <span class="px-2 py-0.5 rounded bg-green-100 text-green-800 text-xs">Закрыт</span>
+      {% elif incident.status == 'false' %}
+        <span class="px-2 py-0.5 rounded bg-slate-100 text-slate-600 text-xs">Ложный</span>
+      {% else %}
+        <span class="px-2 py-0.5 rounded bg-blue-100 text-blue-800 text-xs">{{ incident.get_status_display }}</span>
+      {% endif %}
+    </div>
+    <h1 class="text-xl font-semibold">{{ incident.title }}</h1>
+    <div class="text-xs text-slate-500 mt-1">
+      Создан {{ incident.created_at|date:"d.m.Y H:i" }}
+      {% if incident.closed_at %} · Закрыт {{ incident.closed_at|date:"d.m.Y H:i" }}{% endif %}
+    </div>
+  </div>
+  <div class="flex items-center gap-2">
+    {% if can_handle %}
+      <a href="{% url 'incidents:edit' incident.pk %}"
+         class="px-3 py-1.5 rounded border border-slate-300 text-sm">Редактировать</a>
+    {% endif %}
+    {% if can_ai %}
+      <form method="post" action="{% url 'incidents:ai_summary' incident.pk %}" class="inline">{% csrf_token %}
+        <button class="px-3 py-1.5 rounded border border-slate-300 text-sm">Запросить сводку ИИ</button>
+      </form>
+      <form method="post" action="{% url 'incidents:ai_triage' incident.pk %}" class="inline">{% csrf_token %}
+        <button class="px-3 py-1.5 rounded border border-slate-300 text-sm">План реагирования</button>
+      </form>
+    {% endif %}
+  </div>
+</div>
+
+{% if messages %}{% for m in messages %}
+  <div class="mb-3 p-2 rounded {% if m.tags == 'error' %}bg-red-50 text-red-800{% else %}bg-green-50 text-green-800{% endif %} text-sm">{{ m }}</div>
+{% endfor %}{% endif %}
+
+<div class="grid grid-cols-3 gap-4">
+  <div class="col-span-2 space-y-4">
+
+    {% if incident.description %}
+    <section class="bg-white border border-slate-200 rounded p-4">
+      <h2 class="font-semibold mb-2 text-sm">Описание</h2>
+      <div class="text-sm whitespace-pre-wrap">{{ incident.description }}</div>
+    </section>
+    {% endif %}
+
+    <section class="bg-white border border-slate-200 rounded p-4">
+      <h2 class="font-semibold mb-2 text-sm">Связанные оповещения ({{ linked_alerts_map|length }})</h2>
+      {% if linked_alerts_map %}
+      <table class="w-full text-sm mb-3">
+        <thead class="text-left text-slate-500 text-xs"><tr>
+          <th class="py-1">Время</th><th>Правило</th><th>Критичность</th><th>Субъект</th><th></th>
+        </tr></thead>
+        <tbody>
+        {% for a in linked_alerts_map.values %}
+          <tr class="border-t border-slate-100">
+            <td class="py-1">
+              <a href="{% url 'alerts:detail' a.pk %}" class="text-blue-700 hover:underline">
+                {{ a.created_at|date:"d.m H:i:s" }}
+              </a>
+            </td>
+            <td>{{ a.rule.name|default:"—" }}</td>
+            <td>
+              {% if a.severity == 'critical' %}<span class="px-1.5 py-0.5 rounded bg-red-100 text-red-800 text-xs">Крит.</span>
+              {% elif a.severity == 'high' %}<span class="px-1.5 py-0.5 rounded bg-orange-100 text-orange-800 text-xs">Высок.</span>
+              {% elif a.severity == 'medium' %}<span class="px-1.5 py-0.5 rounded bg-amber-100 text-amber-800 text-xs">Средн.</span>
+              {% else %}<span class="px-1.5 py-0.5 rounded bg-slate-100 text-slate-600 text-xs">Низк.</span>{% endif %}
+            </td>
+            <td class="font-mono text-xs">{{ a.subject_ip|default:a.subject_user|default:"—" }}</td>
+            <td class="text-right">
+              {% if can_handle %}
+              <form method="post" action="{% url 'incidents:unlink_alert' incident.pk %}" class="inline"
+                    onsubmit="return confirm('Отвязать оповещение?')">{% csrf_token %}
+                <input type="hidden" name="alert_id" value="{{ a.id }}">
+                <button class="text-xs text-red-600 hover:underline">отвязать</button>
+              </form>
+              {% endif %}
+            </td>
+          </tr>
+        {% endfor %}
+        </tbody>
+      </table>
+      {% else %}
+        <div class="text-slate-400 text-sm mb-3">Пока нет связанных оповещений</div>
+      {% endif %}
+
+      {% if can_handle and linkable_alerts %}
+      <form method="post" action="{% url 'incidents:link_alert' incident.pk %}"
+            class="pt-3 border-t border-slate-100"
+            x-data='linkAlertsPicker({{ linkable_alerts_json }})'>
+        {% csrf_token %}
+        <div class="flex items-center justify-between mb-2">
+          <h3 class="text-xs font-semibold text-slate-600 uppercase tracking-wide">
+            Привязать оповещения
+          </h3>
+          <span class="text-xs text-slate-500">
+            Выбрано: <span x-text="selected.length"></span>
+          </span>
+        </div>
+        <input type="search" x-model="q"
+               placeholder="Поиск по правилу, IP, пользователю…"
+               class="w-full px-3 py-1.5 border border-slate-200 rounded text-sm mb-2">
+        <div class="border border-slate-200 rounded max-h-64 overflow-y-auto">
+          <template x-for="a in filtered" :key="a.id">
+            <label class="flex items-center gap-2 px-3 py-1.5 border-b border-slate-100 last:border-0 hover:bg-slate-50 cursor-pointer text-xs">
+              <input type="checkbox" :value="a.id" x-model="selected" name="alert_ids">
+              <span class="text-slate-500 font-mono" x-text="a.ts"></span>
+              <span class="flex-1 truncate" x-text="a.rule"></span>
+              <span class="font-mono text-slate-500" x-text="a.subject"></span>
+              <span :class="{
+                'bg-red-100 text-red-800': a.severity === 'critical',
+                'bg-orange-100 text-orange-800': a.severity === 'high',
+                'bg-amber-100 text-amber-800': a.severity === 'medium',
+                'bg-slate-100 text-slate-600': a.severity === 'low'
+              }" class="px-1.5 py-0.5 rounded text-[10px]"
+                 x-text="a.severity_label"></span>
+            </label>
+          </template>
+          <template x-if="filtered.length === 0">
+            <div class="p-4 text-center text-xs text-slate-400">Ничего не найдено</div>
+          </template>
+        </div>
+        <div class="flex justify-between items-center mt-2">
+          <div class="flex gap-2">
+            <button type="button" @click="selectAll()"
+                    class="text-xs text-blue-700 hover:underline">Выбрать все найденные</button>
+            <button type="button" @click="selected = []"
+                    class="text-xs text-slate-500 hover:underline">Снять выбор</button>
+          </div>
+          <button type="submit"
+                  :disabled="selected.length === 0"
+                  :class="selected.length > 0
+                    ? 'bg-slate-900 text-white hover:bg-slate-800'
+                    : 'bg-slate-200 text-slate-400 cursor-not-allowed'"
+                  class="px-3 py-1.5 rounded text-sm">
+            Привязать (<span x-text="selected.length"></span>)
+          </button>
+        </div>
+      </form>
+
+      <script>
+      function linkAlertsPicker(data) {
+        return {
+          q: "",
+          selected: [],
+          items: data,
+          get filtered() {
+            const q = this.q.trim().toLowerCase();
+            if (!q) return this.items;
+            return this.items.filter(a =>
+              (a.rule || "").toLowerCase().includes(q) ||
+              (a.subject || "").toLowerCase().includes(q) ||
+              (a.ts || "").toLowerCase().includes(q)
+            );
+          },
+          selectAll() {
+            const ids = this.filtered.map(a => a.id);
+            const set = new Set([...this.selected, ...ids]);
+            this.selected = Array.from(set);
+          },
+        };
+      }
+      </script>
+      {% endif %}
+    </section>
+
+    <section class="bg-white border border-slate-200 rounded p-4">
+      <h2 class="font-semibold mb-2 text-sm">Таймлайн ({{ timeline|length }})</h2>
+      <div class="space-y-3">
+        {% for t in timeline %}
+          <div class="flex gap-3 text-sm">
+            <div class="w-32 flex-shrink-0 text-xs text-slate-500">
+              {{ t.occurred_at|date:"d.m H:i:s" }}
+              <div class="text-slate-400">{{ t.author.username|default:"system" }}</div>
+            </div>
+            <div class="flex-1">
+              {% if t.kind == 'status' %}
+                <span class="text-slate-500">Смена статуса:</span>
+                <span class="font-medium">{{ t.payload.from }} → {{ t.payload.to }}</span>
+              {% elif t.kind == 'priority' %}
+                <span class="text-slate-500">Приоритет:</span>
+                <span class="font-medium">{{ t.payload.from }} → {{ t.payload.to }}</span>
+              {% elif t.kind == 'assign' %}
+                <span class="text-slate-500">Назначен:</span>
+                <span class="font-medium">{{ t.payload.from }} → {{ t.payload.to }}</span>
+              {% elif t.kind == 'alert' %}
+                <span class="text-slate-500">Связано оповещение</span>
+                <a href="{% url 'alerts:detail' t.payload.alert_id %}" class="text-blue-700 hover:underline">#{{ t.payload.alert_id }}</a>
+                {% if t.payload.rule %}— {{ t.payload.rule }}{% endif %}
+              {% elif t.kind == 'unlink' %}
+                <span class="text-slate-500">Отвязано оповещение #{{ t.payload.alert_id }}</span>
+              {% elif t.kind == 'comment' %}
+                <div class="bg-amber-50 border border-amber-200 rounded p-2 whitespace-pre-wrap">{{ t.payload.text }}</div>
+              {% elif t.kind == 'close' %}
+                <span class="text-slate-500">Инцидент закрыт.</span>
+                Причина: <span class="font-medium">{{ t.payload.reason }}</span>
+                {% if t.payload.comment %}<div class="text-xs text-slate-500 mt-1">{{ t.payload.comment }}</div>{% endif %}
+              {% elif t.kind == 'ai' %}
+                <span class="text-slate-500">ИИ:</span> {{ t.payload.text }}
+              {% elif t.kind == 'action' %}
+                {% if t.payload.text %}{{ t.payload.text }}{% endif %}
+                {% if t.payload.changes %}
+                  <ul class="list-disc pl-5 text-xs text-slate-600">
+                  {% for c in t.payload.changes %}<li>{{ c }}</li>{% endfor %}
+                  </ul>
+                {% endif %}
+              {% else %}
+                {{ t.get_kind_display }} {{ t.payload }}
+              {% endif %}
+            </div>
+          </div>
+        {% empty %}
+          <div class="text-slate-400 text-sm">Таймлайн пуст</div>
+        {% endfor %}
+      </div>
+
+      {% if can_handle %}
+      <form method="post" action="{% url 'incidents:comment' incident.pk %}"
+            class="mt-4 pt-3 border-t border-slate-100"
+            x-data="{ text: '' }">{% csrf_token %}
+        <label class="block text-xs text-slate-500 mb-1">Комментарий</label>
+        <textarea name="text" rows="2" required x-model="text"
+                  class="w-full px-3 py-1.5 border border-slate-200 rounded text-sm"
+                  placeholder="Что сделано, что обнаружено…"></textarea>
+        <div class="flex justify-end mt-2">
+          <button :disabled="!text.trim()"
+                  :class="text.trim()
+                    ? 'bg-slate-900 text-white hover:bg-slate-800'
+                    : 'bg-slate-200 text-slate-400 cursor-not-allowed'"
+                  class="px-3 py-1.5 rounded text-sm">Добавить</button>
+        </div>
+      </form>
+      {% endif %}
+    </section>
+
+    {% if ai_jobs %}
+    <section class="bg-white border border-slate-200 rounded p-4">
+      <h2 class="font-semibold mb-2 text-sm">ИИ-задания</h2>
+      <table class="w-full text-sm">
+        <thead class="text-left text-slate-500 text-xs">
+          <tr><th class="py-1">Создано</th><th>Тип</th><th>Статус</th><th>Длительность</th></tr>
+        </thead>
+        <tbody>
+        {% for j in ai_jobs %}
+          <tr class="border-t border-slate-100">
+            <td class="py-1"><a href="{% url 'ai:job_detail' j.pk %}" class="text-blue-700 hover:underline">{{ j.created_at|date:"d.m H:i:s" }}</a></td>
+            <td>{{ j.type }}</td>
+            <td>{{ j.get_status_display }}</td>
+            <td>{% if j.duration_ms %}{{ j.duration_ms }} мс{% else %}—{% endif %}</td>
+          </tr>
+        {% endfor %}
+        </tbody>
+      </table>
+    </section>
+    {% endif %}
+  </div>
+
+  <div class="space-y-4">
+
+    <section class="bg-white border border-slate-200 rounded p-4 text-sm"
+             x-data='{
+               original: "{{ incident.status }}",
+               current:  "{{ incident.status }}",
+               get dirty() { return this.current !== this.original; }
+             }'>
+      <h2 class="font-semibold mb-3 text-sm">Статус</h2>
+      {% if can_handle and incident.status not in 'closed,false' %}
+        <form method="post" action="{% url 'incidents:status' incident.pk %}"
+              class="flex gap-2">{% csrf_token %}
+          <select name="status" x-model="current"
+                  class="flex-1 px-2 py-1 border border-slate-200 rounded text-sm">
+            {% for key, label in statuses %}
+              {% if key != 'closed' and key != 'false' %}
+                <option value="{{ key }}" {% if incident.status == key %}selected{% endif %}>{{ label }}</option>
+              {% endif %}
+            {% endfor %}
+          </select>
+          <button :disabled="!dirty"
+                  :class="dirty
+                    ? 'bg-slate-900 text-white hover:bg-slate-800'
+                    : 'bg-slate-200 text-slate-400 cursor-not-allowed'"
+                  class="px-3 py-1 rounded text-xs">Применить</button>
+        </form>
+      {% else %}
+        <div>{{ incident.get_status_display }}</div>
+        {% if incident.status in 'closed,false' and can_handle %}
+          <form method="post" action="{% url 'incidents:reopen' incident.pk %}" class="mt-2">{% csrf_token %}
+            <button class="text-xs text-blue-700 hover:underline">переоткрыть</button>
+          </form>
+        {% endif %}
+      {% endif %}
+    </section>
+
+    <section class="bg-white border border-slate-200 rounded p-4 text-sm"
+             x-data='{
+               original: "{{ incident.priority }}",
+               current:  "{{ incident.priority }}",
+               get dirty() { return this.current !== this.original; }
+             }'>
+      <h2 class="font-semibold mb-3 text-sm">Приоритет</h2>
+      {% if can_handle %}
+        <form method="post" action="{% url 'incidents:priority' incident.pk %}"
+              class="flex gap-2">{% csrf_token %}
+          <select name="priority" x-model="current"
+                  class="flex-1 px-2 py-1 border border-slate-200 rounded text-sm">
+            {% for key, label in priorities %}
+              <option value="{{ key }}" {% if incident.priority == key %}selected{% endif %}>{{ label }}</option>
+            {% endfor %}
+          </select>
+          <button :disabled="!dirty"
+                  :class="dirty
+                    ? 'bg-slate-900 text-white hover:bg-slate-800'
+                    : 'bg-slate-200 text-slate-400 cursor-not-allowed'"
+                  class="px-3 py-1 rounded text-xs">Применить</button>
+        </form>
+      {% else %}
+        <div>{{ incident.get_priority_display }}</div>
+      {% endif %}
+    </section>
+
+    <section class="bg-white border border-slate-200 rounded p-4 text-sm"
+             x-data='{
+               original: "{{ incident.assignee_id|default:0 }}",
+               current:  "{{ incident.assignee_id|default:0 }}",
+               get dirty() { return String(this.current) !== String(this.original); }
+             }'>
+      <h2 class="font-semibold mb-3 text-sm">Ответственный</h2>
+      {% if can_handle %}
+        <form method="post" action="{% url 'incidents:assign' incident.pk %}"
+              class="space-y-2">{% csrf_token %}
+          <select name="user_id" x-model="current"
+                  class="w-full px-2 py-1 border border-slate-200 rounded text-sm">
+            <option value="0">— не назначен —</option>
+            {% for u in members %}
+              <option value="{{ u.id }}" {% if incident.assignee_id == u.id %}selected{% endif %}>
+                {{ u.get_full_name|default:u.username }}
+              </option>
+            {% endfor %}
+          </select>
+          <div class="flex gap-2">
+            <button :disabled="!dirty"
+                    :class="dirty
+                      ? 'bg-slate-900 text-white hover:bg-slate-800'
+                      : 'bg-slate-200 text-slate-400 cursor-not-allowed'"
+                    class="flex-1 px-3 py-1 rounded text-xs">Применить</button>
+            <button type="submit" formaction="{% url 'incidents:assign' incident.pk %}"
+                    name="user_id" value="me"
+                    class="flex-1 px-3 py-1 rounded border border-slate-300 text-xs">На себя</button>
+          </div>
+        </form>
+      {% else %}
+        <div>{{ incident.assignee.username|default:"— не назначен —" }}</div>
+      {% endif %}
+    </section>
+
+    <section class="bg-white border border-slate-200 rounded p-4 text-sm">
+      <h2 class="font-semibold mb-3 text-sm">Активы ({{ incident.assets.count }})</h2>
+      <ul class="text-sm space-y-1">
+        {% for a in incident.assets.all %}
+          <li><a href="{% url 'assets:detail' a.pk %}" class="text-blue-700 hover:underline">{{ a.name }}</a>
+              <span class="text-xs text-slate-400">· {{ a.get_kind_display }}</span></li>
+        {% empty %}
+          <li class="text-slate-400">Не привязаны</li>
+        {% endfor %}
+      </ul>
+    </section>
+
+    {% if can_close and incident.status not in 'closed,false' %}
+    <section class="bg-white border border-slate-200 rounded p-4 text-sm"
+             x-data="{ open: false, comment: '' }">
+      <h2 class="font-semibold mb-3 text-sm">Закрытие инцидента</h2>
+      <button type="button" @click="open = !open"
+              class="w-full px-3 py-1.5 rounded border border-red-300 text-red-700 text-sm">
+        Закрыть инцидент
+      </button>
+      <form x-show="open" x-cloak method="post" action="{% url 'incidents:close' incident.pk %}"
+            class="mt-3 space-y-2">{% csrf_token %}
+        <div>
+          <label class="block text-xs text-slate-500 mb-1">Итог</label>
+          <select name="close_reason" class="w-full px-2 py-1 border border-slate-200 rounded text-sm">
+            <option value="confirmed">Подтверждён</option>
+            <option value="mitigated">Устранён</option>
+            <option value="duplicate">Дубликат</option>
+            <option value="false">Ложный</option>
+          </select>
+        </div>
+        <div>
+          <label class="block text-xs text-slate-500 mb-1">Комментарий</label>
+          <textarea name="close_comment" x-model="comment" rows="2"
+                    class="w-full px-2 py-1 border border-slate-200 rounded text-sm"></textarea>
+        </div>
+        <button class="w-full px-3 py-1.5 rounded bg-red-600 text-white text-sm">Подтвердить закрытие</button>
+      </form>
+    </section>
+    {% endif %}
+  </div>
+</div>
+{% endblock %}

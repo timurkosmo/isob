@@ -1,0 +1,442 @@
+{% comment %}
+  Виджет временного диапазона: пресеты, ползунки, перетаскивание диапазона,
+  автообновление. Submit формы — автоматический при любом изменении.
+  
+  GET-параметры:
+    range    — пресет (15m, 1h, 6h, 24h, 7d, 30d) или "custom"
+    from_ms  — unix millis начала (для custom)
+    to_ms    — unix millis конца (для custom)
+    refresh  — интервал автообновления в секундах (0 = off)
+{% endcomment %}
+{% load siem_filters %}
+
+<div x-data='timeRangePicker({
+       preset:    "{{ filters.range|default:"24h"|escapejs }}",
+       fromMs:    {{ filters.from_ms|default:"null" }},
+       toMs:      {{ filters.to_ms|default:"null" }},
+       refresh:   {{ filters.refresh|default:"0" }}
+     })'
+     x-init="init()"
+     class="w-full">
+
+  <div class="flex items-center gap-2 flex-wrap mb-2">
+    <span class="text-xs text-slate-500 font-medium">Период:</span>
+
+    <template x-for="p in presets" :key="p.value">
+      <button type="button"
+              @click="selectPreset(p.value)"
+              :class="preset === p.value
+                ? 'bg-slate-900 text-white border-slate-900'
+                : 'bg-white text-slate-700 border-slate-200 hover:bg-slate-50'"
+              class="px-2.5 py-1 text-xs border rounded"
+              x-text="p.label"></button>
+    </template>
+
+    <span class="text-slate-300 mx-1">|</span>
+
+    <button type="button" @click="shiftRange(-1)"
+            class="w-7 h-7 flex items-center justify-center text-sm border border-slate-200 rounded hover:bg-slate-50"
+            title="Сдвинуть назад">‹</button>
+    <button type="button" @click="shiftRange(+1)"
+            class="w-7 h-7 flex items-center justify-center text-sm border border-slate-200 rounded hover:bg-slate-50"
+            title="Сдвинуть вперёд">›</button>
+    <button type="button" @click="zoom(0.5)"
+            class="w-7 h-7 flex items-center justify-center text-sm border border-slate-200 rounded hover:bg-slate-50 font-mono"
+            title="Увеличить масштаб (приблизить)">+</button>
+    <button type="button" @click="zoom(2)"
+            class="w-7 h-7 flex items-center justify-center text-sm border border-slate-200 rounded hover:bg-slate-50 font-mono"
+            title="Уменьшить масштаб (отдалить)">−</button>
+    <button type="button" @click="resetToPreset()"
+            class="w-7 h-7 flex items-center justify-center text-xs border border-slate-200 rounded hover:bg-slate-50"
+            title="Сбросить к пресету">⟲</button>
+
+    <span class="text-slate-300 mx-1">|</span>
+
+    <div class="relative" @click.outside="refreshMenuOpen = false">
+      <button type="button" @click="refreshMenuOpen = !refreshMenuOpen"
+              :class="refresh > 0
+                ? 'bg-green-50 border-green-300 text-green-800'
+                : 'bg-white border-slate-200 text-slate-600 hover:bg-slate-50'"
+              class="flex items-center gap-1 px-2 py-1 text-xs border rounded">
+        <span class="w-2 h-2 rounded-full"
+              :class="refresh > 0 ? 'bg-green-500 animate-pulse' : 'bg-slate-300'"></span>
+        <span x-text="refreshLabel()"></span>
+        <span class="text-[10px]">▾</span>
+      </button>
+      <div x-show="refreshMenuOpen" x-cloak
+           class="absolute right-0 mt-1 w-40 bg-white border border-slate-200 rounded shadow-lg z-30">
+        <template x-for="r in refreshOptions" :key="r.value">
+          <button type="button"
+                  @click="setRefresh(r.value)"
+                  :class="refresh === r.value ? 'bg-slate-100 font-medium' : ''"
+                  class="w-full text-left px-3 py-1.5 text-xs hover:bg-slate-50"
+                  x-text="r.label"></button>
+        </template>
+      </div>
+    </div>
+
+    <span class="ml-auto text-xs">
+      <span class="font-mono text-slate-700" x-text="formatRange()"></span>
+      <span class="text-slate-400 mx-1">·</span>
+      <span class="text-slate-500" x-text="formatDuration()"></span>
+    </span>
+  </div>
+
+  <div class="relative pb-5">
+    <div class="relative h-8 bg-slate-50 border border-slate-200 rounded overflow-hidden"
+         x-ref="track"
+         @wheel.prevent="onWheel($event)">
+
+      <template x-for="(tick, i) in ticks" :key="'t'+i">
+        <div class="absolute top-0 bottom-0 w-px bg-slate-200 pointer-events-none"
+             :style="`left: ${tick.pct}%`"></div>
+      </template>
+
+      <div class="absolute top-0 bottom-0 bg-blue-500/20 border-x-2 border-blue-600 cursor-grab"
+           :class="dragging?.which === 'range' ? 'cursor-grabbing bg-blue-500/30' : ''"
+           :style="`left: ${leftPct}%; width: ${widthPct}%`"
+           @mousedown.prevent="startDrag('range', $event)"
+           @touchstart.prevent="startDrag('range', $event)"
+           title="Перетащите, чтобы сдвинуть диапазон">
+      </div>
+
+      <div class="absolute top-1/2 -translate-y-1/2 w-2 h-9 bg-blue-600 rounded shadow cursor-ew-resize z-10 hover:bg-blue-700"
+           :style="`left: calc(${leftPct}% - 4px)`"
+           @mousedown.prevent="startDrag('left', $event)"
+           @touchstart.prevent="startDrag('left', $event)">
+        <div class="absolute bottom-full mb-1 left-1/2 -translate-x-1/2 px-1.5 py-0.5 bg-slate-900 text-white rounded text-[10px] whitespace-nowrap font-mono transition-opacity pointer-events-none"
+             :class="dragging?.which === 'left' ? 'opacity-100' : 'opacity-0'"
+             x-text="formatTime(fromMs, true)"></div>
+      </div>
+      <div class="absolute top-1/2 -translate-y-1/2 w-2 h-9 bg-blue-600 rounded shadow cursor-ew-resize z-10 hover:bg-blue-700"
+           :style="`left: calc(${rightPct}% - 4px)`"
+           @mousedown.prevent="startDrag('right', $event)"
+           @touchstart.prevent="startDrag('right', $event)">
+        <div class="absolute bottom-full mb-1 left-1/2 -translate-x-1/2 px-1.5 py-0.5 bg-slate-900 text-white rounded text-[10px] whitespace-nowrap font-mono transition-opacity pointer-events-none"
+             :class="dragging?.which === 'right' ? 'opacity-100' : 'opacity-0'"
+             x-text="formatTime(toMs, true)"></div>
+      </div>
+    </div>
+
+    <template x-for="(tick, i) in ticks" :key="'l'+i">
+      <div class="absolute top-9 text-[10px] text-slate-500 whitespace-nowrap -translate-x-1/2 pointer-events-none"
+           :style="`left: ${tick.pct}%`"
+           x-text="tick.label"></div>
+    </template>
+  </div>
+
+  <input type="hidden" name="range"    :value="preset">
+  <input type="hidden" name="from_ms"  :value="Math.round(fromMs)">
+  <input type="hidden" name="to_ms"    :value="Math.round(toMs)">
+  <input type="hidden" name="refresh"  :value="refresh">
+</div>
+
+<script>
+function timeRangePicker(initial) {
+  return {
+    preset: initial.preset || "24h",
+    presets: [
+      { value: "15m", label: "15м", minutes: 15 },
+      { value: "1h",  label: "1ч",  minutes: 60 },
+      { value: "6h",  label: "6ч",  minutes: 360 },
+      { value: "24h", label: "24ч", minutes: 1440 },
+      { value: "7d",  label: "7д",  minutes: 10080 },
+      { value: "30d", label: "30д", minutes: 43200 },
+    ],
+    windowFromMs: 0,
+    windowToMs: 0,
+    fromMs: initial.fromMs || null,
+    toMs:   initial.toMs   || null,
+    dragging: null,
+
+    refresh: initial.refresh || 0,
+    refreshMenuOpen: false,
+    refreshTimer: null,
+    refreshOptions: [
+      { value: 0,   label: "Выключено" },
+      { value: 10,  label: "Каждые 10 сек" },
+      { value: 30,  label: "Каждые 30 сек" },
+      { value: 60,  label: "Каждую минуту" },
+      { value: 300, label: "Каждые 5 минут" },
+      { value: 900, label: "Каждые 15 минут" },
+    ],
+
+    // Минимально допустимый диапазон — 10 секунд.
+    MIN_SPAN_MS: 10_000,
+
+    init() {
+      if (this.preset === "custom" && this.fromMs && this.toMs
+          && this.fromMs < this.toMs) {
+        // Валидный custom-диапазон из URL
+        this.recomputeWindow();
+      } else {
+        this.applyPreset(this.preset || "24h");
+      }
+      this.setupRefresh();
+    },
+
+    applyPreset(preset) {
+      const now = Date.now();
+      const p = this.presets.find(x => x.value === preset) || this.presets[3];
+      const span = p.minutes * 60_000;
+      this.toMs = now;
+      this.fromMs = now - span;
+      this.recomputeWindow();
+    },
+
+    recomputeWindow() {
+      const span = this.toMs - this.fromMs;
+      const pad = Math.max(span * 0.2, 30_000);
+      this.windowFromMs = this.fromMs - pad;
+      this.windowToMs = this.toMs + pad;
+    },
+
+    selectPreset(value) {
+      this.preset = value;
+      this.applyPreset(value);
+      this.submit();
+    },
+
+    resetToPreset() {
+      const target = (this.preset !== "custom") ? this.preset : "24h";
+      this.preset = target;
+      this.applyPreset(target);
+      this.submit();
+    },
+
+    shiftRange(direction) {
+      const span = this.toMs - this.fromMs;
+      const delta = span * 0.5 * direction;
+      this.fromMs += delta;
+      this.toMs += delta;
+      this.windowFromMs += delta;
+      this.windowToMs += delta;
+      this.preset = "custom";
+      this.submit();
+    },
+
+    zoom(factor) {
+      const span = this.toMs - this.fromMs;
+      const center = (this.fromMs + this.toMs) / 2;
+      const newSpan = Math.max(this.MIN_SPAN_MS, span * factor);
+      this.fromMs = center - newSpan / 2;
+      this.toMs = center + newSpan / 2;
+      this.recomputeWindow();
+      this.preset = "custom";
+      this.submit();
+    },
+
+    onWheel(ev) {
+      if (ev.deltaY < 0) this.zoom(0.8);
+      else this.zoom(1.25);
+    },
+
+    get leftPct() {
+      if (this.windowToMs === this.windowFromMs) return 0;
+      return Math.max(0, Math.min(100,
+        (this.fromMs - this.windowFromMs) / (this.windowToMs - this.windowFromMs) * 100));
+    },
+    get rightPct() {
+      if (this.windowToMs === this.windowFromMs) return 100;
+      return Math.max(0, Math.min(100,
+        (this.toMs - this.windowFromMs) / (this.windowToMs - this.windowFromMs) * 100));
+    },
+    get widthPct() {
+      return Math.max(0, this.rightPct - this.leftPct);
+    },
+
+    get ticks() {
+      const span = this.windowToMs - this.windowFromMs;
+      if (span <= 0) return [];
+      const step = this.chooseTickStep(span);
+      const first = Math.ceil(this.windowFromMs / step) * step;
+      const result = [];
+      for (let t = first; t <= this.windowToMs; t += step) {
+        const pct = (t - this.windowFromMs) / span * 100;
+        if (pct < 0 || pct > 100) continue;
+        result.push({
+          pct: pct,
+          label: this.formatTickLabel(t, step),
+        });
+      }
+      return result;
+    },
+
+    chooseTickStep(spanMs) {
+      const target = spanMs / 7;
+      const steps = [
+        10_000,         // 10 сек
+        30_000,         // 30 сек
+        60_000,         // 1 мин
+        5 * 60_000,     // 5 мин
+        15 * 60_000,    // 15 мин
+        30 * 60_000,    // 30 мин
+        3600_000,       // 1 ч
+        3 * 3600_000,   // 3 ч
+        6 * 3600_000,   // 6 ч
+        12 * 3600_000,  // 12 ч
+        86400_000,      // 1 день
+        2 * 86400_000,  // 2 дня
+        7 * 86400_000,  // 1 неделя
+      ];
+      for (const s of steps) {
+        if (s >= target) return s;
+      }
+      return steps[steps.length - 1];
+    },
+
+    formatTickLabel(ms, step) {
+      const d = new Date(ms);
+      const pad = n => String(n).padStart(2, '0');
+      if (step < 60_000) {
+        return `${pad(d.getHours())}:${pad(d.getMinutes())}:${pad(d.getSeconds())}`;
+      }
+      if (step < 86400_000) {
+        if (d.getHours() === 0 && d.getMinutes() === 0) {
+          return `${pad(d.getDate())}.${pad(d.getMonth()+1)}`;
+        }
+        return `${pad(d.getHours())}:${pad(d.getMinutes())}`;
+      }
+      return `${pad(d.getDate())}.${pad(d.getMonth()+1)}`;
+    },
+
+    formatTime(ms, withDate) {
+      const d = new Date(ms);
+      const pad = n => String(n).padStart(2, '0');
+      const span = this.toMs - this.fromMs;
+      let time;
+      if (span < 60_000) {
+        time = `${pad(d.getHours())}:${pad(d.getMinutes())}:${pad(d.getSeconds())}`;
+      } else {
+        time = `${pad(d.getHours())}:${pad(d.getMinutes())}`;
+      }
+      if (!withDate) return time;
+      return `${pad(d.getDate())}.${pad(d.getMonth()+1)} ${time}`;
+    },
+
+    formatRange() {
+      return this.formatTime(this.fromMs, true) + ' — ' + this.formatTime(this.toMs, true);
+    },
+
+    formatDuration() {
+      const ms = this.toMs - this.fromMs;
+      if (ms < 60_000)    return Math.round(ms / 1000) + ' сек';
+      if (ms < 3600_000)  return Math.round(ms / 60000) + ' мин';
+      if (ms < 86400_000) return (ms / 3600_000).toFixed(1) + ' ч';
+      return (ms / 86400_000).toFixed(1) + ' дн';
+    },
+
+    // ============== Drag =============
+
+    startDrag(which, ev) {
+      let initial = {};
+      if (which === 'range') {
+        initial = { fromMs: this.fromMs, toMs: this.toMs };
+      }
+      const clientX = ev.touches ? ev.touches[0].clientX : ev.clientX;
+      this.dragging = {
+        which,
+        track: this.$refs.track,
+        startX: clientX,
+        initial,
+      };
+      const moveHandler = (e) => this.onDrag(e);
+      const upHandler = () => {
+        document.removeEventListener('mousemove', moveHandler);
+        document.removeEventListener('touchmove', moveHandler);
+        document.removeEventListener('mouseup', upHandler);
+        document.removeEventListener('touchend', upHandler);
+        this.dragging = null;
+        this.preset = "custom";
+        this.submit();
+      };
+      document.addEventListener('mousemove', moveHandler);
+      document.addEventListener('touchmove', moveHandler, { passive: false });
+      document.addEventListener('mouseup', upHandler);
+      document.addEventListener('touchend', upHandler);
+    },
+
+    onDrag(ev) {
+      if (!this.dragging) return;
+      ev.preventDefault && ev.preventDefault();
+      const rect = this.dragging.track.getBoundingClientRect();
+      const clientX = ev.touches ? ev.touches[0].clientX : ev.clientX;
+      const windowSpan = this.windowToMs - this.windowFromMs;
+
+      if (this.dragging.which === 'range') {
+        // Перетаскивание всей полосы — считаем delta в мс
+        const dx = clientX - this.dragging.startX;
+        const deltaMs = dx / rect.width * windowSpan;
+        const newFrom = this.dragging.initial.fromMs + deltaMs;
+        const newTo   = this.dragging.initial.toMs   + deltaMs;
+        // Не даём выйти за окно шкалы
+        if (newFrom < this.windowFromMs) {
+          const shift = this.windowFromMs - newFrom;
+          this.fromMs = this.windowFromMs;
+          this.toMs = newTo + shift;
+        } else if (newTo > this.windowToMs) {
+          const shift = newTo - this.windowToMs;
+          this.fromMs = newFrom - shift;
+          this.toMs = this.windowToMs;
+        } else {
+          this.fromMs = newFrom;
+          this.toMs = newTo;
+        }
+        return;
+      }
+
+      const pct = Math.max(0, Math.min(100, (clientX - rect.left) / rect.width * 100));
+      const t = this.windowFromMs + windowSpan * pct / 100;
+
+      if (this.dragging.which === 'left') {
+        this.fromMs = Math.min(t, this.toMs - this.MIN_SPAN_MS);
+      } else if (this.dragging.which === 'right') {
+        this.toMs = Math.max(t, this.fromMs + this.MIN_SPAN_MS);
+      }
+    },
+
+    // ============== Submit =============
+
+    submit() {
+      // Submit формы, в которой лежит виджет
+      const form = this.$el.closest('form');
+      if (form) {
+        // чуть откладываем, чтобы Alpine успел обновить hidden-inputs
+        setTimeout(() => form.submit(), 10);
+      }
+    },
+
+    // ============== Auto-refresh =============
+
+    refreshLabel() {
+      const r = this.refreshOptions.find(x => x.value === this.refresh);
+      return r ? r.label : "Выключено";
+    },
+
+    setRefresh(value) {
+      this.refresh = value;
+      this.refreshMenuOpen = false;
+      this.setupRefresh();
+      // Submit чтобы сохранить в URL
+      this.submit();
+    },
+
+    setupRefresh() {
+      if (this.refreshTimer) {
+        clearInterval(this.refreshTimer);
+        this.refreshTimer = null;
+      }
+      if (this.refresh > 0) {
+        this.refreshTimer = setInterval(() => {
+          // Если custom — просто перезагружаем страницу (URL сохранит
+          // старый диапазон). Для пресета — сдвигаем окно "к now".
+          if (this.preset !== "custom") {
+            this.applyPreset(this.preset);
+          }
+          window.location.reload();
+        }, this.refresh * 1000);
+      }
+    },
+  };
+}
+</script>

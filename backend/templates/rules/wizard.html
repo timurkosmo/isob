@@ -1,0 +1,74 @@
+{% extends "base.html" %}{% load siem_nav %}
+{% block title %}Настройка правила{% endblock %}
+{% block content %}
+<a href="{% url 'rules:create' %}" class="text-sm text-slate-500 hover:underline">← к выбору шаблона</a>
+<h1 class="text-xl font-semibold mt-2 mb-2">{{ preset.name }}</h1>
+<p class="text-sm text-slate-600 mb-4">{{ preset.description }}</p>
+
+{% if messages %}{% for m in messages %}
+  <div class="mb-3 p-2 rounded {% if m.tags == 'error' %}bg-red-50 text-red-800{% else %}bg-green-50 text-green-800{% endif %} text-sm">{{ m }}</div>
+{% endfor %}{% endif %}
+
+<form method="post" class="bg-white border border-slate-200 rounded p-4 max-w-2xl space-y-3 text-sm">
+  {% csrf_token %}
+  {% include "partials/org_selector.html" %}
+
+  <div>
+    <label class="block text-slate-500 mb-1">Название правила</label>
+    <input name="name" required value="{{ preset.name }}"
+           class="w-full px-3 py-1.5 border border-slate-200 rounded">
+  </div>
+
+  <div>
+    <label class="block text-slate-500 mb-1">Slug (для URL, латиница)</label>
+    <input name="slug" placeholder="оставьте пустым — сгенерируется"
+           class="w-full px-3 py-1.5 border border-slate-200 rounded font-mono text-xs">
+  </div>
+
+  {% if preset.params %}
+    <div class="border-t border-slate-100 pt-3 mt-3">
+      <h3 class="text-xs font-semibold text-slate-600 uppercase tracking-wide mb-2">Параметры срабатывания</h3>
+      {% for p in preset.params %}
+        <div class="mb-3">
+          <label class="block text-slate-500 mb-1">{{ p.label }}</label>
+          {% if p.type == "int" %}
+            <input name="param_{{ p.key }}" type="number"
+                   min="{{ p.min }}" max="{{ p.max }}"
+                   value="{{ p.default }}"
+                   class="w-40 px-3 py-1.5 border border-slate-200 rounded">
+          {% elif p.type == "window" %}
+            <select name="param_{{ p.key }}"
+                    class="w-56 px-3 py-1.5 border border-slate-200 rounded">
+              {% for val, label in p.options %}
+                <option value="{{ val }}" {% if val == p.default %}selected{% endif %}>{{ label }}</option>
+              {% endfor %}
+            </select>
+          {% endif %}
+        </div>
+      {% endfor %}
+    </div>
+  {% endif %}
+
+  <div class="border-t border-slate-100 pt-3 mt-3">
+    <label class="block text-slate-500 mb-1">Состояние</label>
+    <select name="state" class="w-full px-3 py-1.5 border border-slate-200 rounded">
+      <option value="enabled" selected>Включено (сразу применять)</option>
+      <option value="testing">Тестирование (создавать оповещения, но без эскалации)</option>
+      <option value="draft">Черновик (не применять)</option>
+    </select>
+  </div>
+
+  <div class="bg-slate-50 border border-slate-100 rounded p-3 text-xs text-slate-600">
+    <strong>Сводка:</strong> критичность — <span class="font-semibold">{{ preset.severity }}</span>,
+    тип — <span class="font-semibold">{{ preset.kind }}</span>
+    {% if preset.attack %}, ATT&CK — <span class="font-semibold">{{ preset.attack|join:", " }}</span>{% endif %}
+    {% if preset.owasp %}, OWASP — <span class="font-semibold">{{ preset.owasp|join:", " }}</span>{% endif %}
+  </div>
+
+  <div class="flex gap-2 pt-2">
+    <button class="px-4 py-2 rounded bg-slate-900 text-white">Создать правило</button>
+    <a href="{% url 'rules:create' %}"
+       class="px-4 py-2 rounded border border-slate-200">Отмена</a>
+  </div>
+</form>
+{% endblock %}

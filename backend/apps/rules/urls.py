@@ -1,0 +1,13 @@
+from django.urls import path
+from . import views
+
+urlpatterns = [
+    path("",                        views.rule_list,            name="list"),
+    path("new/",                    views.rule_create,          name="create"),
+    path("new/advanced/",           views.rule_create_advanced, name="create_advanced"),
+    path("new/wizard/<str:preset_id>/", views.rule_wizard,      name="wizard"),
+    path("<int:pk>/",               views.rule_detail,          name="detail"),
+    path("<int:pk>/edit/",          views.rule_edit,            name="edit"),
+    path("<int:pk>/toggle/",        views.rule_toggle,          name="toggle"),
+    path("<int:pk>/delete/",        views.rule_delete,          name="delete"),
+]

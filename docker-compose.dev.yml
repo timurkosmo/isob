@@ -1,0 +1,45 @@
+name: siem
+
+services:
+  web:
+    command: >
+      sh -c "python manage.py migrate --noinput &&
+             python manage.py runserver 0.0.0.0:8000"
+    environment:
+      DJANGO_SETTINGS_MODULE: config.settings.dev
+      DJANGO_DEBUG: "1"
+    volumes:
+      - ./backend:/app
+    ports:
+      - "8000:8000"
+
+  postgres:
+    ports:
+      - "5432:5432"
+
+  meilisearch:
+    ports:
+      - "7700:7700"
+
+  ingest:
+    volumes: [ "./workers/ingest:/app" ]
+  normalizer:
+    volumes: [ "./workers/normalizer:/app" ]
+  aggregator:
+    volumes: [ "./workers/aggregator:/app" ]
+  enricher:
+    volumes: [ "./workers/enricher:/app" ]
+  store_writer:
+    volumes: [ "./workers/store_writer:/app" ]
+  search_indexer:
+    volumes: [ "./workers/search_indexer:/app" ]
+  ai_worker:
+    volumes: [ "./workers/ai_worker:/app" ]
+  correlator:
+    volumes: [ "./workers/correlator:/app" ]
+
+  nginx:
+    # в dev обычно ходят на 8000 напрямую, nginx не обязателен.
+    # Если VPN у вас пускает только на 443, оставьте nginx включённым,
+    # иначе отключите его так: `docker compose ... stop nginx`.
+    profiles: ["with-nginx"]

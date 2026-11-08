@@ -1,0 +1,69 @@
+{% extends "base.html" %}{% load siem_nav %}{% load siem_filters %}
+{% block title %}Провайдеры ИИ{% endblock %}
+{% block content %}
+<div class="flex items-center gap-2 mb-2">
+  <h1 class="text-xl font-semibold">ИИ-аналитика</h1>
+  {% include "partials/section_help.html" with key="ai" %}
+</div>
+{% include "ai/_tabs.html" %}
+
+
+<div class="flex items-center justify-end mb-3">
+  <a href="{% url 'ai:provider_create' %}"
+     class="inline-flex items-center gap-1 text-sm text-blue-700 hover:underline">
+    {% include "partials/icons.html" with name="plus" %} Добавить провайдера
+  </a>
+</div>
+
+
+{% if messages %}{% for m in messages %}
+  <div class="mb-3 p-2 rounded {% if m.tags == 'error' %}bg-red-50 text-red-800{% else %}bg-green-50 text-green-800{% endif %} text-sm">{{ m }}</div>
+{% endfor %}{% endif %}
+
+<form method="get" class="flex gap-2 mb-4 bg-white p-3 border border-slate-200 rounded">
+  {% include "partials/org_filter.html" %}
+  <input name="q" value="{{ filters.q }}" placeholder="Поиск по имени"
+         class="px-3 py-1.5 border border-slate-200 rounded text-sm w-64">
+  {% include "partials/filter_apply_button.html" %}
+  {% if filters.q %}
+    <a href="{% url 'ai:providers' %}" class="px-3 py-1.5 rounded border border-slate-200 text-sm">Сброс</a>
+  {% endif %}
+</form>
+
+<div class="bg-white border border-slate-200 rounded">
+  <table class="text-sm w-full">
+    <thead class="text-left text-slate-600 text-xs uppercase tracking-wide">
+      <tr><th class="px-3 py-2">Имя</th>{% if request.all_orgs %}<th>Организация</th>{% endif %}<th>Base URL</th><th>Ключ</th><th>Timeout</th><th>Статус</th></tr>
+    </thead>
+    <tbody>
+    {% for p in providers %}
+      <tr class="border-t border-slate-100 hover:bg-slate-50">
+        <td class="px-3 py-1.5">
+          <a href="{% url 'ai:provider_edit' p.pk %}" class="text-blue-700 hover:underline">{{ p.name }}</a>
+        </td>
+        {% if request.all_orgs %}<td class="text-slate-500"><a href="{% filter_url organization=p.organization.id %}" class="hover:underline">{{ p.organization.name }}</a></td>{% endif %}
+        <td class="font-mono text-xs">{{ p.base_url }}</td>
+        <td>
+          {% if p.has_key %}
+            <span class="px-2 py-0.5 rounded bg-green-100 text-green-800 text-xs">задан</span>
+          {% else %}
+            <span class="px-2 py-0.5 rounded bg-slate-100 text-slate-600 text-xs">не задан</span>
+          {% endif %}
+        </td>
+        <td class="text-xs">{{ p.timeout_s }} с</td>
+        <td>
+          {% if p.enabled %}
+            <span class="px-2 py-0.5 rounded bg-green-100 text-green-800 text-xs">включён</span>
+          {% else %}
+            <span class="px-2 py-0.5 rounded bg-slate-100 text-slate-500 text-xs">выключен</span>
+          {% endif %}
+        </td>
+      </tr>
+    {% empty %}
+      <tr><td colspan="5" class="p-6 text-center text-slate-400">Провайдеров не найдено</td></tr>
+    {% endfor %}
+    </tbody>
+  </table>
+  {% include "partials/pagination.html" with page_obj=page_obj %}
+</div>
+{% endblock %}

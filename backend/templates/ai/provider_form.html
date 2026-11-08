@@ -1,0 +1,109 @@
+{% extends "base.html" %}{% load siem_nav %}
+{% block title %}{% if provider %}Провайдер «{{ provider.name }}»{% else %}Новый провайдер{% endif %}{% endblock %}
+{% block content %}
+<a href="{% url 'ai:providers' %}" class="text-sm text-slate-500 hover:underline">← к провайдерам</a>
+<h1 class="text-xl font-semibold mt-2 mb-4">
+  {% if provider %}Провайдер «{{ provider.name }}»{% else %}Новый провайдер{% endif %}
+</h1>
+
+{% if messages %}{% for m in messages %}
+  <div class="mb-3 p-2 rounded {% if m.tags == 'error' %}bg-red-50 text-red-800{% else %}bg-green-50 text-green-800{% endif %} text-sm">{{ m }}</div>
+{% endfor %}{% endif %}
+
+<form method="post" class="bg-white border border-slate-200 rounded p-4 max-w-3xl space-y-3 text-sm">
+  {% csrf_token %}
+  {% include "partials/org_selector.html" %}
+  <div class="grid grid-cols-2 gap-3">
+    <div>
+      <label class="block text-slate-500 mb-1">Имя</label>
+      <input name="name" required value="{{ provider.name|default:'' }}"
+             placeholder="VisGPT прод"
+             class="w-full px-3 py-1.5 border border-slate-200 rounded">
+    </div>
+    <div>
+      <label class="block text-slate-500 mb-1">Timeout, секунд</label>
+      <input name="timeout_s" type="number" min="1" max="600"
+             value="{{ provider.timeout_s|default:60 }}"
+             class="w-full px-3 py-1.5 border border-slate-200 rounded">
+    </div>
+  </div>
+
+  <div>
+    <label class="block text-slate-500 mb-1">Base URL</label>
+    <input name="base_url" type="url" required value="{{ provider.base_url|default:'' }}"
+           placeholder="https://api.visgpt.ru/v1"
+           class="w-full px-3 py-1.5 border border-slate-200 rounded font-mono text-xs">
+    <p class="text-xs text-slate-400 mt-1">
+      ИСОБ вызывает <code>{base_url}/chat/completions</code> по стандарту OpenAI.
+      Обычно нужно указать URL до <code>/v1</code>.
+    </p>
+  </div>
+
+  <div>
+    <label class="block text-slate-500 mb-1">Модель по умолчанию</label>
+    <input name="default_model" value="{{ provider.default_model|default:'' }}"
+           placeholder="visgpt-pro / yandexgpt/latest / gpt-4o-mini"
+           class="w-full px-3 py-1.5 border border-slate-200 rounded font-mono text-xs">
+    <p class="text-xs text-slate-400 mt-1">
+      Имя модели так, как его знает провайдер. Используется в кнопке
+      «Сохранить и пингануть» и как подсказка при создании профилей.
+    </p>
+  </div>
+
+  <div>
+    <label class="block text-slate-500 mb-1">API-ключ</label>
+    <input name="api_key" type="password" autocomplete="off"
+           placeholder="{% if provider.has_key %}••••••••••• (оставьте пустым, чтобы не менять){% else %}sk-...{% endif %}"
+           class="w-full px-3 py-1.5 border border-slate-200 rounded font-mono text-xs">
+    {% if provider.has_key %}
+    <label class="inline-flex items-center gap-2 mt-2 text-xs">
+      <input type="checkbox" name="clear_key">
+      <span class="text-slate-500">Очистить ключ</span>
+    </label>
+    {% endif %}
+    <p class="text-xs text-slate-400 mt-1">
+      Ключ хранится в БД зашифрованно (Fernet, ключ производится из DJANGO_SECRET_KEY).
+    </p>
+  </div>
+
+  <label class="inline-flex items-center gap-2">
+    <input type="checkbox" name="enabled" {% if not provider or provider.enabled %}checked{% endif %}>
+    <span>Провайдер включён</span>
+  </label>
+
+  {% if provider %}
+  <div class="border-t border-slate-100 pt-3 mt-4">
+    <h3 class="text-xs font-semibold text-slate-600 uppercase tracking-wide mb-2">Проверка подключения</h3>
+    <p class="text-xs text-slate-500 mb-2">
+      «Сохранить и пингануть» — короткий запрос <code>POST {base_url}/chat/completions</code>
+      с моделью по умолчанию для проверки связности и валидности ключа.
+      {% if not provider.default_model %}
+        <br><span class="text-amber-700">Модель по умолчанию не задана — будет использована <code>gpt-3.5-turbo</code>.</span>
+      {% endif %}
+    </p>
+  </div>
+  {% endif %}
+
+  <div class="flex gap-2 pt-2">
+    <button name="action" value="save"
+            class="px-4 py-2 rounded bg-slate-900 text-white">Сохранить</button>
+    {% if provider %}
+      <button name="action" value="save_and_ping"
+              class="px-4 py-2 rounded border border-slate-300">Сохранить и пингануть</button>
+    {% endif %}
+    <a href="{% url 'ai:providers' %}"
+       class="px-4 py-2 rounded border border-slate-200 ml-auto">Отмена</a>
+  </div>
+</form>
+
+{% if provider %}
+<form method="post" action="{% url 'ai:provider_delete' provider.pk %}"
+      onsubmit="return confirm('Удалить провайдера «{{ provider.name|escapejs }}»? Если у него есть профили, удаление будет отклонено.')"
+      class="max-w-3xl mt-3 flex justify-end">
+  {% csrf_token %}
+  <button class="px-4 py-2 rounded border border-red-300 text-red-700 text-sm">
+    Удалить провайдера
+  </button>
+</form>
+{% endif %}
+{% endblock %}

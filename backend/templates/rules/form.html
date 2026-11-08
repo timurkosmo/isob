@@ -1,0 +1,86 @@
+{% extends "base.html" %}{% load siem_nav %}
+{% block title %}{% if rule %}Редактирование{% else %}Новое правило{% endif %}{% endblock %}
+{% block content %}
+<h1 class="text-xl font-semibold mb-4">
+  {% if rule %}Редактирование правила{% else %}Новое правило{% endif %}
+</h1>
+
+<form method="post" class="bg-white border border-slate-200 rounded p-4 max-w-3xl space-y-3 text-sm">
+  {% csrf_token %}
+  {% include "partials/org_selector.html" %}
+  <div class="grid grid-cols-2 gap-3">
+    <div>
+      <label class="block text-slate-500 mb-1">Название</label>
+      <input name="name" required value="{{ rule.name|default:'' }}"
+             class="w-full px-3 py-1.5 border border-slate-200 rounded">
+    </div>
+    <div>
+      <label class="block text-slate-500 mb-1">Slug</label>
+      <input name="slug" value="{{ rule.slug|default:'' }}" {% if rule %}readonly{% endif %}
+             class="w-full px-3 py-1.5 border border-slate-200 rounded font-mono text-xs
+                    {% if rule %}bg-slate-100{% endif %}">
+    </div>
+  </div>
+
+  <div class="grid grid-cols-3 gap-3">
+    <div>
+      <label class="block text-slate-500 mb-1">Тип</label>
+      <select name="kind" class="w-full px-3 py-1.5 border border-slate-200 rounded">
+        {% for key, label in kinds %}
+          <option value="{{ key }}" {% if rule and rule.kind == key %}selected{% endif %}>{{ label }}</option>
+        {% endfor %}
+      </select>
+    </div>
+    <div>
+      <label class="block text-slate-500 mb-1">Критичность</label>
+      <select name="severity" class="w-full px-3 py-1.5 border border-slate-200 rounded">
+        {% for key, label in severities %}
+          <option value="{{ key }}" {% if rule and rule.severity == key %}selected{% endif %}>{{ label }}</option>
+        {% endfor %}
+      </select>
+    </div>
+    <div>
+      <label class="block text-slate-500 mb-1">Состояние</label>
+      <select name="state" class="w-full px-3 py-1.5 border border-slate-200 rounded">
+        {% for key, label in states %}
+          <option value="{{ key }}" {% if rule and rule.state == key %}selected{% endif %}>{{ label }}</option>
+        {% endfor %}
+      </select>
+    </div>
+  </div>
+
+  <div class="grid grid-cols-2 gap-3">
+    <div>
+      <label class="block text-slate-500 mb-1">Техники ATT&CK (через запятую)</label>
+      <input name="attack_techniques" value="{{ rule.attack_techniques|join:', '|default:'' }}"
+             class="w-full px-3 py-1.5 border border-slate-200 rounded font-mono text-xs"
+             placeholder="T1110, T1078">
+    </div>
+    <div>
+      <label class="block text-slate-500 mb-1">OWASP (через запятую)</label>
+      <input name="owasp" value="{{ rule.owasp|join:', '|default:'' }}"
+             class="w-full px-3 py-1.5 border border-slate-200 rounded font-mono text-xs"
+             placeholder="A03, A07">
+    </div>
+  </div>
+
+  <div>
+    <label class="block text-slate-500 mb-1">Описание</label>
+    <textarea name="description" rows="3" class="w-full px-3 py-1.5 border border-slate-200 rounded"
+              >{{ rule.description|default:'' }}</textarea>
+  </div>
+
+  <div>
+    <label class="block text-slate-500 mb-1">Sigma YAML</label>
+    <textarea name="sigma_yaml" rows="12"
+              class="w-full px-3 py-1.5 border border-slate-200 rounded font-mono text-xs"
+              placeholder="title: ...&#10;detection:&#10;  ..."
+              >{{ rule.sigma_yaml|default:'' }}</textarea>
+  </div>
+
+  <div class="flex gap-2 pt-2">
+    <button class="px-4 py-2 rounded bg-slate-900 text-white">Сохранить</button>
+    <a href="{% url 'rules:list' %}" class="px-4 py-2 rounded border border-slate-200">Отмена</a>
+  </div>
+</form>
+{% endblock %}

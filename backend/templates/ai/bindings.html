@@ -1,0 +1,120 @@
+{% extends "base.html" %}{% load siem_nav %}{% load siem_filters %}
+{% block title %}Привязки ИИ-профилей{% endblock %}
+{% block content %}
+<div class="flex items-center gap-2 mb-2">
+  <h1 class="text-xl font-semibold">ИИ-аналитика</h1>
+  {% include "partials/section_help.html" with key="ai" %}
+</div>
+{% include "ai/_tabs.html" %}
+
+{% if task_coverage %}
+<section class="bg-white border border-slate-200 rounded p-4 mb-4">
+  <div class="flex items-center justify-between mb-2">
+    <h2 class="font-semibold text-sm">Задачи платформы — покрытие ИИ-профилями</h2>
+    <a href="{% url 'ai:profiles_wizard' %}"
+       class="text-xs text-blue-700 hover:underline">создать типовой набор →</a>
+  </div>
+  <div class="grid grid-cols-3 gap-2 text-sm">
+    {% for t in task_coverage %}
+      <div class="flex items-center justify-between border border-slate-100 rounded px-3 py-2
+                  {% if t.ok %}bg-green-50{% else %}bg-amber-50{% endif %}">
+        <div>
+          <div class="font-medium text-xs">{{ t.label }}</div>
+          <div class="text-xs {% if t.ok %}text-slate-600{% else %}text-amber-800{% endif %}">
+            {% if t.ok %}{{ t.profile }}{% else %}не настроена{% endif %}
+          </div>
+        </div>
+        {% if t.ok %}
+          <span class="text-green-700 text-sm">✓</span>
+        {% else %}
+          <a href="{% url 'ai:binding_create' %}?task={{ t.task_kind }}"
+             class="text-xs text-blue-700 hover:underline whitespace-nowrap">настроить</a>
+        {% endif %}
+      </div>
+    {% endfor %}
+  </div>
+</section>
+{% endif %}
+
+
+<div class="flex items-center justify-end mb-3">
+  <a href="{% url 'ai:binding_create' %}"
+     class="inline-flex items-center gap-1 text-sm text-blue-700 hover:underline">
+    {% include "partials/icons.html" with name="plus" %} Добавить привязку
+  </a>
+</div>
+
+
+{% if messages %}{% for m in messages %}
+  <div class="mb-3 p-2 rounded {% if m.tags == 'error' %}bg-red-50 text-red-800{% elif m.tags == 'warning' %}bg-amber-50 text-amber-800{% else %}bg-green-50 text-green-800{% endif %} text-sm">{{ m }}</div>
+{% endfor %}{% endif %}
+
+<form method="get" class="flex flex-wrap gap-2 mb-4 bg-white p-3 border border-slate-200 rounded">
+  {% include "partials/org_filter.html" %}
+  {% include "partials/multiselect.html" with name="scope"     label="Область"   options=scopes     selected=filters.scope|jsonify %}
+  {% include "partials/multiselect.html" with name="task_kind" label="Задача"    options=task_kinds selected=filters.task_kind|jsonify %}
+  {% include "partials/filter_apply_button.html" %}
+  {% if filters.scope or filters.task_kind %}
+    <a href="{% url 'ai:bindings' %}" class="px-3 py-1.5 rounded border border-slate-200 text-sm">Сброс</a>
+  {% endif %}
+</form>
+
+<div class="bg-white border border-slate-200 rounded">
+  <table class="text-sm w-full">
+    <thead class="text-left text-slate-600 text-xs uppercase tracking-wide">
+      <tr>
+        <th class="px-3 py-2">Область</th>
+        <th>Задача / источник</th>
+        <th>Профиль</th>
+        <th>Модель</th>
+        <th>Приоритет</th>
+        <th>Статус</th>
+        <th></th>
+      </tr>
+    </thead>
+    <tbody>
+    {% for b in bindings %}
+      <tr class="border-t border-slate-100 hover:bg-slate-50">
+        <td class="px-3 py-1.5">
+          <a href="{% filter_url scope=b.scope %}" class="text-blue-700 hover:underline">{{ b.get_scope_display }}</a>
+        </td>
+        <td class="text-xs">
+          {% if b.scope == 'platform_task' %}
+            {% if b.task_kind %}<a href="{% filter_url task_kind=b.task_kind %}" class="text-blue-700 hover:underline">{{ b.get_task_kind_display }}</a>{% else %}—{% endif %}
+          {% elif b.scope == 'source' %}
+            {% if b.source %}<a href="{% url 'sources:detail' b.source.pk %}" class="text-blue-700 hover:underline">{{ b.source.name }}</a>{% else %}—{% endif %}
+          {% else %}—{% endif %}
+        </td>
+        <td>
+          <a href="{% url 'ai:profile_edit' b.profile.pk %}" class="text-blue-700 hover:underline">{{ b.profile.name }}</a>
+        </td>
+        <td class="font-mono text-xs">{{ b.profile.model_name }}</td>
+        <td>{{ b.priority }}</td>
+        <td>
+          {% if b.enabled %}
+            <span class="px-2 py-0.5 rounded bg-green-100 text-green-800 text-xs">включена</span>
+          {% else %}
+            <span class="px-2 py-0.5 rounded bg-slate-100 text-slate-500 text-xs">выключена</span>
+          {% endif %}
+        </td>
+        <td class="text-right pr-3">
+          <form method="post" action="{% url 'ai:binding_toggle' b.pk %}" class="inline">{% csrf_token %}
+            <button class="text-xs text-blue-700 hover:underline">
+              {% if b.enabled %}выкл.{% else %}вкл.{% endif %}
+            </button>
+          </form>
+          <span class="text-slate-300 mx-1">|</span>
+          <form method="post" action="{% url 'ai:binding_delete' b.pk %}" class="inline"
+                onsubmit="return confirm('Удалить привязку?')">{% csrf_token %}
+            <button class="text-xs text-red-600 hover:underline">удалить</button>
+          </form>
+        </td>
+      </tr>
+    {% empty %}
+      <tr><td colspan="7" class="p-6 text-center text-slate-400">Привязок пока нет</td></tr>
+    {% endfor %}
+    </tbody>
+  </table>
+  {% include "partials/pagination.html" with page_obj=page_obj %}
+</div>
+{% endblock %}

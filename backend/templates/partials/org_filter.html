@@ -1,0 +1,61 @@
+{% comment %}
+  Мультиселект для фильтрации по организациям.
+  Показывается только в режиме «Все организации».
+  Должен выглядеть идентично остальным мультиселектам.
+{% endcomment %}
+{% load siem_filters %}
+{% if request.all_orgs %}
+<div x-data='{
+       open: false,
+       q: "",
+       selected: {{ filters.organization|default:""|jsonify }},
+       labels: {
+         {% for o in available_organizations %}"{{ o.id }}": "{{ o.name|escapejs }}"{% if not forloop.last %},{% endif %}{% endfor %}
+       },
+       labelOf(v){ return this.labels[v] || v; },
+       toggle(v){
+         const i = this.selected.indexOf(v);
+         if (i === -1) this.selected.push(v);
+         else this.selected.splice(i, 1);
+       }
+     }' class="relative w-56">
+  <button type="button" @click="open = !open"
+          class="w-full flex items-center justify-between gap-2 px-3 py-1.5 border border-slate-200 bg-white rounded text-sm hover:bg-slate-50">
+    <span class="truncate text-slate-700">
+      <template x-if="selected.length === 0"><span class="text-slate-400">Организация</span></template>
+      <template x-if="selected.length === 1"><span x-text="labelOf(selected[0])"></span></template>
+      <template x-if="selected.length > 1"><span><span x-text="selected.length"></span> выбрано</span></template>
+    </span>
+    <span class="text-slate-400">▾</span>
+  </button>
+
+  <template x-for="v in selected" :key="v">
+    <input type="hidden" name="organization" :value="v">
+  </template>
+
+  <div x-show="open" x-cloak @click.outside="open = false"
+       class="absolute z-30 mt-1 w-full bg-white border border-slate-200 rounded shadow-lg">
+    <div class="p-2 border-b border-slate-100">
+      <input type="search" x-model="q" placeholder="Поиск…" @click.stop
+             class="w-full px-2 py-1 border border-slate-200 rounded text-xs">
+    </div>
+    <div class="max-h-60 overflow-y-auto py-1">
+      {% for o in available_organizations %}
+        <label class="flex items-center gap-2 px-3 py-1 hover:bg-slate-50 cursor-pointer text-sm"
+               x-show="'{{ o.name|escapejs }}'.toLowerCase().includes(q.toLowerCase())">
+          <input type="checkbox" value="{{ o.id }}"
+                 :checked="selected.indexOf('{{ o.id }}') !== -1"
+                 @change="toggle('{{ o.id }}')">
+          <span class="truncate">{{ o.name }}</span>
+        </label>
+      {% endfor %}
+    </div>
+    <div class="p-2 border-t border-slate-100 flex items-center justify-between text-xs">
+      <button type="button" @click="selected = []"
+              class="text-slate-500 hover:text-slate-900">Очистить</button>
+      <button type="button" @click="open = false"
+              class="px-2 py-1 rounded bg-slate-900 text-white">Применить</button>
+    </div>
+  </div>
+</div>
+{% endif %}

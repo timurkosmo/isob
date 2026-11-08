@@ -1,0 +1,62 @@
+{% extends "base.html" %}{% load siem_nav %}{% load siem_filters %}
+{% block title %}Правила{% endblock %}
+{% block content %}
+{% has_perm "manage_rules" as can_manage %}
+
+<div class="flex items-center justify-between mb-4">
+  <div class="flex items-center gap-2">
+    <h1 class="text-xl font-semibold">Правила обнаружения</h1>
+    {% include "partials/section_help.html" with key="rules" %}
+  </div>
+  {% if can_manage %}
+    <a href="{% url 'rules:create' %}" class="inline-flex items-center gap-1 text-sm text-blue-700 hover:underline">{% include "partials/icons.html" with name="plus" %} Создать</a>
+  {% endif %}
+</div>
+
+<form method="get" class="flex flex-wrap gap-2 mb-4 bg-white p-3 border border-slate-200 rounded">
+  {% include "partials/org_filter.html" %}
+  <input name="q" value="{{ filters.q }}" placeholder="Поиск по названию"
+         class="px-3 py-1.5 border border-slate-200 rounded text-sm w-64">
+  {% include "partials/multiselect.html" with name="severity" label="Критичность" options=severities selected=filters.severity|jsonify %}
+  {% include "partials/multiselect.html" with name="state"    label="Состояние"   options=states     selected=filters.state|jsonify %}
+  {% include "partials/multiselect.html" with name="kind"     label="Тип"         options=kinds      selected=filters.kind|jsonify %}
+  {% include "partials/filter_apply_button.html" %}
+  {% if filters.q or filters.severity or filters.state or filters.kind %}
+    <a href="{% url 'rules:list' %}" class="px-3 py-1.5 rounded border border-slate-200 text-sm">Сброс</a>
+  {% endif %}
+</form>
+
+<div class="bg-white border border-slate-200 rounded">
+  <table class="text-sm w-full">
+    <thead class="text-left text-slate-600 text-xs uppercase tracking-wide">
+      <tr><th class="px-3 py-2">Название</th><th>Тип</th><th>Критичность</th>
+          <th>Состояние</th><th>ATT&CK</th><th>Версия</th></tr>
+    </thead>
+    <tbody>
+    {% for r in rules %}
+      <tr class="border-t border-slate-100 hover:bg-slate-50">
+        <td class="px-3 py-2">
+          <a href="{% url 'rules:detail' r.pk %}" class="text-blue-700 hover:underline">{{ r.name }}</a>
+          <div class="text-xs text-slate-400 font-mono">{{ r.slug }}</div>
+        </td>
+        <td><a href="{% filter_url kind=r.kind %}" class="text-blue-700 hover:underline">{{ r.get_kind_display }}</a></td>
+        <td><a href="{% filter_url severity=r.severity %}" class="text-blue-700 hover:underline">{{ r.get_severity_display }}</a></td>
+        <td>
+          <a href="{% filter_url state=r.state %}" class="hover:underline">
+          {% if r.state == 'enabled' %}<span class="px-2 py-0.5 rounded bg-green-100 text-green-800 text-xs">Включено</span>
+          {% elif r.state == 'disabled' %}<span class="px-2 py-0.5 rounded bg-slate-100 text-slate-600 text-xs">Выключено</span>
+          {% elif r.state == 'testing' %}<span class="px-2 py-0.5 rounded bg-amber-100 text-amber-800 text-xs">Тест</span>
+          {% else %}<span class="px-2 py-0.5 rounded bg-blue-100 text-blue-800 text-xs">Черновик</span>{% endif %}
+          </a>
+        </td>
+        <td>{{ r.attack_techniques|join:", "|default:"—" }}</td>
+        <td>{{ r.version }}</td>
+      </tr>
+    {% empty %}
+      <tr><td colspan="6" class="p-6 text-center text-slate-400">Правил не найдено</td></tr>
+    {% endfor %}
+    </tbody>
+  </table>
+  {% include "partials/pagination.html" with page_obj=page_obj %}
+</div>
+{% endblock %}

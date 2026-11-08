@@ -1,0 +1,68 @@
+{% extends "base.html" %}{% load siem_nav %}
+{% block title %}{{ rule.name }}{% endblock %}
+{% block content %}
+{% has_perm "manage_rules" as can_manage %}
+<a href="{% url 'rules:list' %}" class="text-sm text-slate-500 hover:underline">← к списку</a>
+<div class="flex items-start justify-between mt-2 mb-4">
+  <h1 class="text-xl font-semibold">{{ rule.name }}</h1>
+  {% if can_manage %}
+  <div class="flex gap-2">
+    <a href="{% url 'rules:edit' rule.pk %}"
+       class="px-3 py-1.5 rounded border border-slate-300 text-sm">Редактировать</a>
+    <form method="post" action="{% url 'rules:toggle' rule.pk %}">{% csrf_token %}
+      <button class="px-3 py-1.5 rounded border border-slate-300 text-sm">
+        {% if rule.state == 'enabled' %}Выключить{% else %}Включить{% endif %}
+      </button>
+    </form>
+    <form method="post" action="{% url 'rules:delete' rule.pk %}"
+          onsubmit="return confirm('Удалить правило?')">{% csrf_token %}
+      <button class="px-3 py-1.5 rounded border border-red-300 text-red-700 text-sm">Удалить</button>
+    </form>
+  </div>
+  {% endif %}
+</div>
+
+{% if messages %}{% for m in messages %}
+  <div class="mb-3 p-2 rounded bg-green-50 text-green-800 text-sm">{{ m }}</div>
+{% endfor %}{% endif %}
+
+<div class="bg-white border border-slate-200 rounded p-4 text-sm grid grid-cols-2 gap-3 mb-4">
+  <div><span class="text-slate-500">Slug:</span> <span class="font-mono">{{ rule.slug }}</span></div>
+  <div><span class="text-slate-500">Тип:</span> {{ rule.get_kind_display }}</div>
+  <div><span class="text-slate-500">Критичность:</span> {{ rule.get_severity_display }}</div>
+  <div><span class="text-slate-500">Состояние:</span> {{ rule.get_state_display }}</div>
+  <div><span class="text-slate-500">ATT&CK:</span> {{ rule.attack_techniques|join:", "|default:"—" }}</div>
+  <div><span class="text-slate-500">OWASP:</span> {{ rule.owasp|join:", "|default:"—" }}</div>
+  <div><span class="text-slate-500">Версия:</span> {{ rule.version }}</div>
+  <div><span class="text-slate-500">Доля ложных:</span> {{ rule.false_positive_rate }}</div>
+  <div class="col-span-2">
+    <span class="text-slate-500">Описание:</span>
+    <div class="mt-1">{{ rule.description|linebreaksbr|default:"—" }}</div>
+  </div>
+</div>
+
+{% if rule.sigma_yaml %}
+<h2 class="font-semibold mb-2">Содержимое правила (Sigma YAML)</h2>
+<pre class="bg-slate-900 text-slate-100 rounded p-4 text-xs overflow-x-auto">{{ rule.sigma_yaml }}</pre>
+{% endif %}
+
+<h2 class="font-semibold mt-6 mb-2">История версий</h2>
+<div class="bg-white border border-slate-200 rounded overflow-hidden">
+  <table class="w-full text-sm">
+    <thead class="bg-slate-50 text-left text-slate-500">
+      <tr><th class="px-3 py-2">Версия</th><th>Автор</th><th>Дата</th></tr>
+    </thead>
+    <tbody>
+    {% for v in versions %}
+      <tr class="border-t border-slate-100">
+        <td class="px-3 py-2">{{ v.version }}</td>
+        <td>{{ v.author.username|default:"—" }}</td>
+        <td>{{ v.created_at|date:"d.m.Y H:i" }}</td>
+      </tr>
+    {% empty %}
+      <tr><td colspan="3" class="p-4 text-center text-slate-400">Только текущая версия</td></tr>
+    {% endfor %}
+    </tbody>
+  </table>
+</div>
+{% endblock %}

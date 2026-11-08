@@ -1,0 +1,187 @@
+{% extends "base.html" %}{% load siem_nav %}
+{% block title %}{{ source.name }}
+<section class="bg-white border border-slate-200 rounded p-4 mt-4">
+  <div class="flex items-center justify-between mb-3">
+    <h2 class="font-semibold text-sm">ИИ-обработка событий источника</h2>
+    {% if ai_binding %}
+      <form method="post" action="{% url 'ai:binding_toggle' ai_binding.pk %}" class="inline">{% csrf_token %}
+        <button class="text-xs text-blue-700 hover:underline">
+          {% if ai_binding.enabled %}выключить{% else %}включить{% endif %}
+        </button>
+      </form>
+    {% endif %}
+  </div>
+
+  {% if ai_binding %}
+    <div class="text-sm space-y-1">
+      <div>
+        <span class="text-slate-500">Профиль:</span>
+        <a href="{% url 'ai:profile_edit' ai_binding.profile.pk %}" class="text-blue-700 hover:underline">
+          {{ ai_binding.profile.name }}
+        </a>
+      </div>
+      <div>
+        <span class="text-slate-500">Задача:</span>
+        {{ ai_binding.profile.get_task_kind_display }}
+      </div>
+      <div>
+        <span class="text-slate-500">Модель:</span>
+        <span class="font-mono text-xs">{{ ai_binding.profile.provider.name }}:{{ ai_binding.profile.model_name }}</span>
+      </div>
+      <div>
+        <span class="text-slate-500">Статус:</span>
+        {% if ai_binding.enabled %}
+          <span class="px-2 py-0.5 rounded bg-green-100 text-green-800 text-xs">активна</span>
+        {% else %}
+          <span class="px-2 py-0.5 rounded bg-slate-100 text-slate-500 text-xs">выключена</span>
+        {% endif %}
+      </div>
+      <div class="pt-2 text-xs">
+        <form method="post" action="{% url 'ai:binding_delete' ai_binding.pk %}" class="inline"
+              onsubmit="return confirm('Удалить привязку ИИ-профиля?')">{% csrf_token %}
+          <button class="text-red-600 hover:underline">отвязать профиль</button>
+        </form>
+      </div>
+    </div>
+  {% else %}
+    <div class="text-sm text-slate-500">
+      ИИ-профиль не привязан. При обработке событий этого источника будет
+      использован дефолт организации (если задан).
+    </div>
+    <a href="{% url 'ai:binding_create' %}?source={{ source.pk }}"
+       class="inline-flex items-center gap-1 text-sm text-blue-700 hover:underline mt-2">
+      {% include "partials/icons.html" with name="plus" %} Привязать ИИ-профиль
+    </a>
+  {% endif %}
+</section>
+
+{% endblock %}
+{% block content %}
+{% has_perm "manage_sources" as can_manage %}
+<a href="{% url 'sources:list' %}" class="text-sm text-slate-500 hover:underline">← к источникам</a>
+<div class="flex items-start justify-between mt-2 mb-4">
+  <div>
+    <h1 class="text-xl font-semibold">{{ source.name }}</h1>
+    {% if source.is_builtin %}
+      <div class="text-xs text-slate-400 mt-1">встроенный источник</div>
+    {% endif %}
+  </div>
+  <div class="flex gap-2">
+    {% if can_manage %}
+    <a href="{% url 'sources:edit' source.pk %}"
+       class="px-3 py-1.5 rounded border border-slate-300 text-sm">Редактировать</a>
+    {% if not source.is_builtin %}
+    <form method="post" action="{% url 'sources:delete' source.pk %}" class="inline"
+          onsubmit="return confirm('Удалить источник?')">{% csrf_token %}
+      <button class="px-3 py-1.5 rounded border border-red-300 text-red-700 text-sm">Удалить</button>
+    </form>
+    {% endif %}
+    {% endif %}
+    <a href="{% url 'integrations:create' %}?source={{ source.pk }}"
+       class="px-3 py-1.5 rounded bg-slate-900 text-white text-sm">+ Создать интеграцию</a>
+  </div>
+</div>
+
+{% if messages %}{% for m in messages %}
+  <div class="mb-3 p-2 rounded {% if m.tags == 'error' %}bg-red-50 text-red-800{% else %}bg-green-50 text-green-800{% endif %} text-sm">{{ m }}</div>
+{% endfor %}{% endif %}
+
+<div class="bg-white border border-slate-200 rounded p-4 text-sm grid grid-cols-2 gap-3 mb-4">
+  <div><span class="text-slate-500">Парсер:</span> <code>{{ source.parser }}</code></div>
+  <div><span class="text-slate-500">Статус:</span>
+    {% if source.enabled %}включён{% else %}выключен{% endif %}</div>
+  <div class="col-span-2"><span class="text-slate-500">Описание:</span>
+    <div class="mt-1">{{ source.description|linebreaksbr|default:"—" }}</div>
+  </div>
+</div>
+
+<section class="bg-white border border-slate-200 rounded p-4">
+  <h2 class="font-semibold text-sm mb-3">Активы, подключённые к этому источнику ({{ integrations.count }})</h2>
+  {% if integrations %}
+    <table class="w-full text-sm">
+      <thead class="text-left text-slate-500 text-xs">
+        <tr><th class="py-1">Интеграция</th><th>Актив</th><th>Транспорт</th>
+            <th>Состояние</th><th>Последнее событие</th></tr>
+      </thead>
+      <tbody>
+      {% for i in integrations %}
+        <tr class="border-t border-slate-100">
+          <td class="py-1.5">
+            <a href="{% url 'integrations:detail' i.pk %}" class="text-blue-700 hover:underline">{{ i.name }}</a>
+          </td>
+          <td>
+            <a href="{% url 'assets:detail' i.asset.pk %}" class="text-blue-700 hover:underline">{{ i.asset.name }}</a>
+          </td>
+          <td class="text-xs">{{ i.get_transport_display }}</td>
+          <td>
+            {% if i.state == 'ok' %}<span class="px-2 py-0.5 rounded bg-green-100 text-green-800 text-xs">ok</span>
+            {% elif i.state == 'delay' %}<span class="px-2 py-0.5 rounded bg-amber-100 text-amber-800 text-xs">задержка</span>
+            {% elif i.state == 'no_data' %}<span class="px-2 py-0.5 rounded bg-rose-100 text-rose-800 text-xs">нет данных</span>
+            {% else %}<span class="px-2 py-0.5 rounded bg-red-100 text-red-800 text-xs">ошибки</span>{% endif %}
+          </td>
+          <td class="text-xs">{{ i.last_event_at|date:"d.m H:i:s"|default:"—" }}</td>
+        </tr>
+      {% endfor %}
+      </tbody>
+    </table>
+  {% else %}
+    <div class="text-slate-400 text-sm">Нет интеграций. Нажмите «+ Создать интеграцию» справа.</div>
+  {% endif %}
+</section>
+
+<section class="bg-white border border-slate-200 rounded p-4 mt-4">
+  <div class="flex items-center justify-between mb-3">
+    <h2 class="font-semibold text-sm">ИИ-обработка событий источника</h2>
+    {% if ai_binding %}
+      <form method="post" action="{% url 'ai:binding_toggle' ai_binding.pk %}" class="inline">{% csrf_token %}
+        <button class="text-xs text-blue-700 hover:underline">
+          {% if ai_binding.enabled %}выключить{% else %}включить{% endif %}
+        </button>
+      </form>
+    {% endif %}
+  </div>
+
+  {% if ai_binding %}
+    <div class="text-sm space-y-1">
+      <div>
+        <span class="text-slate-500">Профиль:</span>
+        <a href="{% url 'ai:profile_edit' ai_binding.profile.pk %}" class="text-blue-700 hover:underline">
+          {{ ai_binding.profile.name }}
+        </a>
+      </div>
+      <div>
+        <span class="text-slate-500">Задача:</span>
+        {{ ai_binding.profile.get_task_kind_display }}
+      </div>
+      <div>
+        <span class="text-slate-500">Модель:</span>
+        <span class="font-mono text-xs">{{ ai_binding.profile.provider.name }}:{{ ai_binding.profile.model_name }}</span>
+      </div>
+      <div>
+        <span class="text-slate-500">Статус:</span>
+        {% if ai_binding.enabled %}
+          <span class="px-2 py-0.5 rounded bg-green-100 text-green-800 text-xs">активна</span>
+        {% else %}
+          <span class="px-2 py-0.5 rounded bg-slate-100 text-slate-500 text-xs">выключена</span>
+        {% endif %}
+      </div>
+      <div class="pt-2 text-xs">
+        <form method="post" action="{% url 'ai:binding_delete' ai_binding.pk %}" class="inline"
+              onsubmit="return confirm('Удалить привязку ИИ-профиля?')">{% csrf_token %}
+          <button class="text-red-600 hover:underline">отвязать профиль</button>
+        </form>
+      </div>
+    </div>
+  {% else %}
+    <div class="text-sm text-slate-500">
+      ИИ-профиль не привязан. При обработке событий этого источника будет
+      использован дефолт организации (если задан).
+    </div>
+    <a href="{% url 'ai:binding_create' %}?source={{ source.pk }}"
+       class="inline-flex items-center gap-1 text-sm text-blue-700 hover:underline mt-2">
+      {% include "partials/icons.html" with name="plus" %} Привязать ИИ-профиль
+    </a>
+  {% endif %}
+</section>
+
+{% endblock %}

@@ -1,0 +1,9 @@
+{% load siem_nav %}
+<div class="flex gap-2 mb-4 border-b border-slate-200">
+  <a href="{% url 'admin_panel:system' %}"
+     class="px-4 py-2 text-sm {% if request.resolver_match.url_name == 'system' %}border-b-2 border-slate-900 font-semibold{% else %}text-slate-500{% endif %}">Состояние системы</a>
+  <a href="{% url 'admin_panel:audit' %}"
+     class="px-4 py-2 text-sm {% if request.resolver_match.url_name == 'audit' %}border-b-2 border-slate-900 font-semibold{% else %}text-slate-500{% endif %}">Аудит</a>
+  <a href="{% url 'admin_panel:notifications' %}"
+     class="px-4 py-2 text-sm {% if request.resolver_match.url_name in 'notifications,notifications_create,notifications_edit' %}border-b-2 border-slate-900 font-semibold{% else %}text-slate-500{% endif %}">Каналы уведомлений</a>
+</div>

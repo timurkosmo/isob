@@ -1,0 +1,73 @@
+{% comment %}
+  Параметры:
+    page_obj — объект Django Paginator.page()
+{% endcomment %}
+{% load siem_filters %}
+{% if page_obj.paginator.num_pages > 1 %}
+<nav class="flex items-center justify-between p-3 border-t border-slate-100 text-sm">
+  <div class="text-xs text-slate-500">
+    Страница {{ page_obj.number }} из {{ page_obj.paginator.num_pages }} ·
+    всего {{ page_obj.paginator.count }}
+  </div>
+  <div class="flex items-center gap-1">
+
+    {% if page_obj.has_previous %}
+      <a href="{% filter_url page=page_obj.previous_page_number %}"
+         class="px-2 py-1 rounded border border-slate-200 hover:bg-slate-50">← Назад</a>
+    {% else %}
+      <span class="px-2 py-1 rounded border border-slate-100 text-slate-300">← Назад</span>
+    {% endif %}
+
+    {% with current=page_obj.number total=page_obj.paginator.num_pages %}
+      {# Первая страница всегда #}
+      {% if current == 1 %}
+        <span class="px-2 py-1 rounded bg-slate-900 text-white">1</span>
+      {% else %}
+        <a href="{% filter_url page=1 %}"
+           class="px-2 py-1 rounded border border-slate-200 hover:bg-slate-50">1</a>
+      {% endif %}
+
+      {# Левое многоточие #}
+      {% if current|add:'-3' > 1 %}
+        <span class="px-1 text-slate-400">…</span>
+      {% endif %}
+
+      {# Окно страниц вокруг текущей #}
+      {% for p in page_obj.paginator.page_range %}
+        {% if p != 1 and p != total %}
+          {% if p >= current|add:'-2' and p <= current|add:'2' %}
+            {% if p == current %}
+              <span class="px-2 py-1 rounded bg-slate-900 text-white">{{ p }}</span>
+            {% else %}
+              <a href="{% filter_url page=p %}"
+                 class="px-2 py-1 rounded border border-slate-200 hover:bg-slate-50">{{ p }}</a>
+            {% endif %}
+          {% endif %}
+        {% endif %}
+      {% endfor %}
+
+      {# Правое многоточие #}
+      {% if current|add:'3' < total %}
+        <span class="px-1 text-slate-400">…</span>
+      {% endif %}
+
+      {# Последняя страница всегда (если > 1) #}
+      {% if total > 1 %}
+        {% if current == total %}
+          <span class="px-2 py-1 rounded bg-slate-900 text-white">{{ total }}</span>
+        {% else %}
+          <a href="{% filter_url page=total %}"
+             class="px-2 py-1 rounded border border-slate-200 hover:bg-slate-50">{{ total }}</a>
+        {% endif %}
+      {% endif %}
+    {% endwith %}
+
+    {% if page_obj.has_next %}
+      <a href="{% filter_url page=page_obj.next_page_number %}"
+         class="px-2 py-1 rounded border border-slate-200 hover:bg-slate-50">Дальше →</a>
+    {% else %}
+      <span class="px-2 py-1 rounded border border-slate-100 text-slate-300">Дальше →</span>
+    {% endif %}
+  </div>
+</nav>
+{% endif %}

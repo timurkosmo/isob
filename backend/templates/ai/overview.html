@@ -1,0 +1,100 @@
+{% extends "base.html" %}{% load siem_nav %}
+{% block title %}ИИ-аналитика{% endblock %}
+{% block content %}
+<div class="flex items-center gap-2 mb-2">
+  <h1 class="text-xl font-semibold">ИИ-аналитика</h1>
+  {% include "partials/section_help.html" with key="ai" %}
+</div>
+{% include "ai/_tabs.html" %}
+
+<section class="grid grid-cols-4 gap-3 mb-4">
+  {% include "dashboard/_card.html" with title="В очереди"  value=stats.queued   tone="blue"    %}
+  {% include "dashboard/_card.html" with title="Выполняется" value=stats.run      tone="amber"   %}
+  {% include "dashboard/_card.html" with title="Готово за 24ч" value=stats.done_24h tone="emerald" %}
+  {% include "dashboard/_card.html" with title="Ошибок за 24ч" value=stats.fail_24h tone="red"     %}
+</section>
+
+<section class="grid grid-cols-3 gap-3 mb-4">
+  <a href="{% url 'ai:providers' %}">
+    {% include "dashboard/_card.html" with title="Провайдеры" value=providers_count tone="slate" %}
+  </a>
+  <a href="{% url 'ai:profiles' %}">
+    {% include "dashboard/_card.html" with title="Профили" value=profiles_count tone="violet" %}
+  </a>
+  <a href="{% url 'ai:bindings' %}">
+    {% include "dashboard/_card.html" with title="Привязки" value=bindings_count tone="sky" %}
+  </a>
+</section>
+
+{% if by_type %}
+<section class="bg-white border border-slate-200 rounded p-4 mb-4">
+  <h2 class="font-semibold mb-3 text-sm">Готово за 24 часа по типам</h2>
+  <div class="grid grid-cols-4 gap-3 text-sm">
+    {% for t, n in by_type.items %}
+      <div class="border border-slate-100 rounded p-2">
+        <div class="text-xs text-slate-500">{{ t }}</div>
+        <div class="text-lg font-semibold">{{ n }}</div>
+      </div>
+    {% endfor %}
+  </div>
+</section>
+{% endif %}
+
+<section class="bg-white border border-slate-200 rounded">
+  <div class="p-3 border-b border-slate-100 flex items-center justify-between">
+    <h2 class="font-semibold">Последние задания</h2>
+    <a href="{% url 'ai:jobs' %}" class="text-sm text-blue-700 hover:underline">все →</a>
+  </div>
+  <table class="text-sm w-full">
+    <thead class="text-left text-slate-600 text-xs uppercase tracking-wide">
+      <tr>
+        <th class="px-3 py-2">Время</th>
+        <th>Тип</th>
+        <th>Объект</th>
+        <th>Профиль / модель</th>
+        <th>Статус</th>
+        <th>Длительность</th>
+        <th>Токены</th>
+      </tr>
+    </thead>
+    <tbody>
+    {% for j in last_jobs %}
+      <tr class="border-t border-slate-100 hover:bg-slate-50">
+        <td class="px-3 py-1.5">
+          <a href="{% url 'ai:job_detail' j.pk %}" class="text-blue-700 hover:underline">
+            {{ j.created_at|date:"d.m H:i:s" }}
+          </a>
+        </td>
+        <td>{{ j.type }}</td>
+        <td>{{ j.object_type }}#{{ j.object_id }}</td>
+        <td class="text-xs">
+          {% if j.profile %}
+            {{ j.profile.name }}
+            <span class="text-slate-400">· {{ j.profile.model_name }}</span>
+          {% else %}—{% endif %}
+        </td>
+        <td>
+          {% if j.status == 'done' %}
+            <span class="px-2 py-0.5 rounded bg-green-100 text-green-800 text-xs">готово</span>
+          {% elif j.status == 'run' %}
+            <span class="px-2 py-0.5 rounded bg-amber-100 text-amber-800 text-xs">в работе</span>
+          {% elif j.status == 'queued' %}
+            <span class="px-2 py-0.5 rounded bg-blue-100 text-blue-800 text-xs">в очереди</span>
+          {% else %}
+            <span class="px-2 py-0.5 rounded bg-red-100 text-red-800 text-xs">ошибка</span>
+          {% endif %}
+        </td>
+        <td>{% if j.duration_ms %}{{ j.duration_ms }} мс{% else %}—{% endif %}</td>
+        <td class="text-xs">
+          {% if j.tokens_prompt or j.tokens_completion %}
+            {{ j.tokens_prompt }} → {{ j.tokens_completion }}
+          {% else %}—{% endif %}
+        </td>
+      </tr>
+    {% empty %}
+      <tr><td colspan="7" class="p-6 text-center text-slate-400">Заданий ещё не было</td></tr>
+    {% endfor %}
+    </tbody>
+  </table>
+</section>
+{% endblock %}

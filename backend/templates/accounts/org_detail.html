@@ -1,0 +1,77 @@
+{% extends "base.html" %}{% load siem_nav %}
+{% block title %}{{ org.name }}{% endblock %}
+{% block content %}
+<a href="{% url 'accounts:org_list' %}" class="text-sm text-slate-500 hover:underline">← к списку</a>
+<h1 class="text-xl font-semibold mt-2 mb-4">{{ org.name }}</h1>
+
+{% if messages %}{% for m in messages %}
+  <div class="mb-3 p-2 rounded bg-green-50 text-green-800 text-sm">{{ m }}</div>
+{% endfor %}{% endif %}
+
+<div class="bg-white border border-slate-200 rounded p-4 text-sm mb-6">
+  <div><span class="text-slate-500">Slug:</span> <span class="font-mono">{{ org.slug }}</span></div>
+  <div><span class="text-slate-500">Создана:</span> {{ org.created_at|date:"d.m.Y H:i" }}</div>
+  <div><span class="text-slate-500">Статус:</span>
+    {% if org.is_active %}активна{% else %}отключена{% endif %}</div>
+</div>
+
+<h2 class="font-semibold mb-2">Участники</h2>
+<div class="bg-white border border-slate-200 rounded mb-4">
+  <table class="text-sm w-full">
+    <thead class="text-left text-slate-600 text-xs uppercase tracking-wide">
+      <tr><th class="px-3 py-2">Пользователь</th><th>Роль</th><th></th></tr>
+    </thead>
+    <tbody>
+    {% for m in members %}
+      <tr class="border-t border-slate-100">
+        <td class="px-3 py-2">{{ m.user.username }} <span class="text-slate-400">({{ m.user.email }})</span></td>
+        <td>
+          <form method="post" action="{% url 'accounts:org_members' org.pk %}" class="inline-flex gap-1 items-center">
+            {% csrf_token %}
+            <input type="hidden" name="action" value="change_role">
+            <input type="hidden" name="membership_id" value="{{ m.id }}">
+            <select name="role" onchange="this.form.submit()"
+                    class="px-2 py-1 border border-slate-200 rounded text-xs">
+              {% for key, label in roles %}
+                <option value="{{ key }}" {% if m.role == key %}selected{% endif %}>{{ label }}</option>
+              {% endfor %}
+            </select>
+          </form>
+        </td>
+        <td class="text-right pr-3">
+          <form method="post" action="{% url 'accounts:org_members' org.pk %}"
+                onsubmit="return confirm('Удалить участника?')">
+            {% csrf_token %}
+            <input type="hidden" name="action" value="remove">
+            <input type="hidden" name="membership_id" value="{{ m.id }}">
+            <button class="text-red-600 hover:underline text-xs">Удалить</button>
+          </form>
+        </td>
+      </tr>
+    {% empty %}
+      <tr><td colspan="3" class="p-6 text-center text-slate-400">Пока никого нет</td></tr>
+    {% endfor %}
+    </tbody>
+  </table>
+</div>
+
+<h2 class="font-semibold mb-2">Добавить участника</h2>
+<form method="post" action="{% url 'accounts:org_members' org.pk %}"
+      class="bg-white border border-slate-200 rounded p-4 flex gap-2 items-end text-sm">
+  {% csrf_token %}
+  <input type="hidden" name="action" value="add">
+  <div>
+    <label class="block text-slate-500 mb-1">Логин существующего пользователя</label>
+    <input name="username" required class="px-3 py-1.5 border border-slate-200 rounded w-64">
+  </div>
+  <div>
+    <label class="block text-slate-500 mb-1">Роль</label>
+    <select name="role" class="px-3 py-1.5 border border-slate-200 rounded">
+      {% for key, label in roles %}
+        <option value="{{ key }}">{{ label }}</option>
+      {% endfor %}
+    </select>
+  </div>
+  <button class="px-3 py-1.5 rounded bg-slate-900 text-white">Добавить</button>
+</form>
+{% endblock %}

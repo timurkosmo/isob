@@ -1,0 +1,41 @@
+{% extends "base.html" %}{% load siem_nav %}
+{% block title %}Новое правило{% endblock %}
+{% block content %}
+<a href="{% url 'rules:list' %}" class="text-sm text-slate-500 hover:underline">← к списку</a>
+<h1 class="text-xl font-semibold mt-2 mb-2">Новое правило</h1>
+<p class="text-sm text-slate-600 mb-6">
+  Выберите готовый сценарий или перейдите к расширенному режиму для ручного YAML.
+</p>
+
+<div class="grid grid-cols-2 gap-3 mb-6">
+  {% for p in presets %}
+    <a href="{% url 'rules:wizard' preset_id=p.id %}"
+       class="block bg-white border border-slate-200 rounded p-4 hover:border-slate-400 hover:shadow-sm transition">
+      <div class="flex items-start justify-between mb-2">
+        <h3 class="font-semibold text-sm">{{ p.name }}</h3>
+        {% if p.severity == 'critical' %}
+          <span class="px-2 py-0.5 rounded bg-red-100 text-red-800 text-xs">Критично</span>
+        {% elif p.severity == 'high' %}
+          <span class="px-2 py-0.5 rounded bg-orange-100 text-orange-800 text-xs">Высоко</span>
+        {% elif p.severity == 'medium' %}
+          <span class="px-2 py-0.5 rounded bg-amber-100 text-amber-800 text-xs">Средне</span>
+        {% else %}
+          <span class="px-2 py-0.5 rounded bg-slate-100 text-slate-600 text-xs">Низко</span>
+        {% endif %}
+      </div>
+      <p class="text-xs text-slate-500 mb-2">{{ p.description }}</p>
+      <div class="text-xs text-slate-400">
+        {% if p.kind == 'threshold' %}пороговое{% elif p.kind == 'simple' %}простое{% else %}{{ p.kind }}{% endif %}
+        {% if p.attack %}· {{ p.attack|join:", " }}{% endif %}
+      </div>
+    </a>
+  {% endfor %}
+</div>
+
+<div class="border-t border-slate-200 pt-4">
+  <a href="{% url 'rules:create_advanced' %}"
+     class="text-sm text-blue-700 hover:underline">
+    Расширенный режим (ручной Sigma YAML) →
+  </a>
+</div>
+{% endblock %}

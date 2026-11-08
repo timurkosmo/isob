@@ -1,0 +1,54 @@
+{% extends "base.html" %}{% load siem_nav %}
+{% block title %}Новый инцидент из оповещения{% endblock %}
+{% block content %}
+<a href="{% url 'alerts:detail' alert.pk %}" class="text-sm text-slate-500 hover:underline">← к оповещению</a>
+<h1 class="text-xl font-semibold mt-2 mb-4">Создать инцидент из оповещения #{{ alert.pk }}</h1>
+
+<div class="bg-slate-50 border border-slate-200 rounded p-3 mb-4 text-sm">
+  <div><span class="text-slate-500">Правило:</span> {{ alert.rule.name|default:"—" }}</div>
+  <div><span class="text-slate-500">Критичность:</span> {{ alert.get_severity_display }}</div>
+  <div><span class="text-slate-500">Актив:</span> {{ alert.asset.name|default:"—" }}</div>
+  <div><span class="text-slate-500">Субъект:</span>
+    <span class="font-mono">{{ alert.subject_ip|default:alert.subject_user|default:"—" }}</span></div>
+</div>
+
+<form method="post" class="bg-white border border-slate-200 rounded p-4 max-w-2xl space-y-3 text-sm">
+  {% csrf_token %}
+  <div>
+    <label class="block text-slate-500 mb-1">Номер</label>
+    <input value="{{ number }}" readonly
+           class="w-full px-3 py-1.5 border border-slate-200 rounded bg-slate-100 font-mono text-xs">
+  </div>
+  <div>
+    <label class="block text-slate-500 mb-1">Название</label>
+    <input name="title" value="{{ title_default }}" required
+           class="w-full px-3 py-1.5 border border-slate-200 rounded">
+  </div>
+  <div>
+    <label class="block text-slate-500 mb-1">Приоритет</label>
+    <select name="priority" class="w-full px-3 py-1.5 border border-slate-200 rounded">
+      {% for key, label in priorities %}
+        <option value="{{ key }}" {% if priority == key %}selected{% endif %}>{{ label }}</option>
+      {% endfor %}
+    </select>
+  </div>
+  <div>
+    <label class="block text-slate-500 mb-1">Категория</label>
+    <input name="category" class="w-full px-3 py-1.5 border border-slate-200 rounded"
+           placeholder="bruteforce, injection, recon …">
+  </div>
+  <div>
+    <label class="block text-slate-500 mb-1">Описание</label>
+    <textarea name="description" rows="4"
+              class="w-full px-3 py-1.5 border border-slate-200 rounded"></textarea>
+  </div>
+  <label class="inline-flex items-center gap-2">
+    <input type="checkbox" name="assign_me" checked>
+    <span>Назначить на меня</span>
+  </label>
+  <div class="flex gap-2 pt-2">
+    <button class="px-4 py-2 rounded bg-slate-900 text-white">Создать инцидент</button>
+    <a href="{% url 'alerts:detail' alert.pk %}" class="px-4 py-2 rounded border border-slate-200">Отмена</a>
+  </div>
+</form>
+{% endblock %}

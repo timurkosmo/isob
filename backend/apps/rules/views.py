@@ -1,0 +1,201 @@
+from django.contrib import messages
+from django.contrib.auth.decorators import login_required
+from django.shortcuts import render, redirect, get_object_or_404
+from django.views.decorators.http import require_POST
+from django.utils.text import slugify
+
+from apps.tenancy.permissions import require_perm
+from apps.tenancy.scoping import scoped, resolve_target_org
+from siem_core.pagination import paginate
+from .models import Rule, RuleVersion
+from .presets import PRESETS, get_preset, build_yaml
+
+
+def _parse_list(s):
+    return [x.strip() for x in s.split(",") if x.strip()]
+
+
+@login_required
+def rule_list(request):
+    qs = scoped(Rule, request).select_related("organization")
+    f = {
+        "q":            request.GET.get("q", ""),
+        "severity":     request.GET.getlist("severity"),
+        "state":        request.GET.getlist("state"),
+        "kind":         request.GET.getlist("kind"),
+        "organization": request.GET.getlist("organization"),
+    }
+    if f["q"]:        qs = qs.filter(name__icontains=f["q"])
+    if f["severity"]: qs = qs.filter(severity__in=f["severity"])
+    if f["state"]:    qs = qs.filter(state__in=f["state"])
+    if f["kind"]:     qs = qs.filter(kind__in=f["kind"])
+    if f["organization"]:
+        qs = qs.filter(organization_id__in=f["organization"])
+    page_obj = paginate(request, qs.order_by("name"), per_page=50)
+    return render(request, "rules/list.html", {
+        "page_obj":  page_obj,
+        "rules":     page_obj.object_list,
+        "filters":   f,
+        "severities": Rule.Severity.choices,
+        "states":     Rule.State.choices,
+        "kinds":      Rule.Kind.choices,
+    })
+
+
+@login_required
+def rule_detail(request, pk):
+    r = get_object_or_404(scoped(Rule, request), pk=pk)
+    return render(request, "rules/detail.html",
+                  {"rule": r, "versions": r.versions.order_by("-version")[:10]})
+
+
+@login_required
+@require_perm("manage_rules")
+def rule_create(request):
+    """Выбор режима: мастер (пресеты) или расширенный (YAML)."""
+    return render(request, "rules/create_choose.html", {
+        "presets": PRESETS,
+    })
+
+
+@login_required
+@require_perm("manage_rules")
+def rule_wizard(request, preset_id):
+    """Мастер создания правила из пресета."""
+    preset = get_preset(preset_id)
+    if not preset:
+        messages.error(request, "Шаблон не найден")
+        return redirect("rules:create")
+
+    if request.method == "POST":
+        target_org = resolve_target_org(request)
+        if not target_org:
+            messages.error(request, "Выберите организацию")
+            return redirect("rules:wizard", preset_id=preset_id)
+
+        name = request.POST.get("name", "").strip() or preset["name"]
+        slug = request.POST.get("slug", "").strip() or slugify(name)
+        state = request.POST.get("state", Rule.State.ENABLED)
+
+        # Собираем параметры
+        params = {}
+        for p in preset["params"]:
+            raw = request.POST.get(f"param_{p['key']}", "")
+            if p["type"] == "int":
+                try:
+                    params[p["key"]] = int(raw)
+                except (ValueError, TypeError):
+                    params[p["key"]] = p["default"]
+            else:
+                params[p["key"]] = raw or p["default"]
+
+        yaml_text = build_yaml(preset, params, name)
+
+        if Rule.objects.filter(organization=target_org, slug=slug).exists():
+            messages.error(request, f"Правило со slug «{slug}» уже существует")
+        else:
+            r = Rule.objects.create(
+                organization=target_org,
+                slug=slug, name=name,
+                description=preset.get("description", ""),
+                kind=preset["kind"],
+                severity=preset["severity"],
+                state=state,
+                attack_techniques=preset.get("attack", []),
+                owasp=preset.get("owasp", []),
+                sigma_yaml=yaml_text,
+            )
+            RuleVersion.objects.create(
+                rule=r, version=1, sigma_yaml=yaml_text, author=request.user)
+            messages.success(request,
+                f"Правило «{name}» создано со статусом «{r.get_state_display()}»")
+            return redirect("rules:detail", pk=r.pk)
+
+    return render(request, "rules/wizard.html", {
+        "preset": preset,
+        "states": Rule.State.choices,
+    })
+
+
+@login_required
+@require_perm("manage_rules")
+def rule_create_advanced(request):
+    """Создание через ручной YAML."""
+    if request.method == "POST":
+        target_org = resolve_target_org(request)
+        if not target_org:
+            messages.error(request, "Выберите организацию")
+            return redirect("rules:create_advanced")
+        name = request.POST["name"]
+        slug = request.POST.get("slug") or slugify(name)
+        r = Rule.objects.create(
+            organization=target_org,
+            slug=slug, name=name,
+            description=request.POST.get("description", ""),
+            kind=request.POST.get("kind", Rule.Kind.SIMPLE),
+            severity=request.POST.get("severity", Rule.Severity.MEDIUM),
+            state=request.POST.get("state", Rule.State.DRAFT),
+            attack_techniques=_parse_list(request.POST.get("attack_techniques", "")),
+            owasp=_parse_list(request.POST.get("owasp", "")),
+            sigma_yaml=request.POST.get("sigma_yaml", ""),
+        )
+        RuleVersion.objects.create(
+            rule=r, version=1, sigma_yaml=r.sigma_yaml, author=request.user)
+        messages.success(request, "Правило создано")
+        return redirect("rules:detail", pk=r.pk)
+    return _render_form(request, None)
+
+
+@login_required
+@require_perm("manage_rules")
+def rule_edit(request, pk):
+    r = get_object_or_404(scoped(Rule, request), pk=pk)
+    if request.method == "POST":
+        new_yaml = request.POST.get("sigma_yaml", "")
+        changed = new_yaml != r.sigma_yaml
+        r.name = request.POST["name"]
+        r.description = request.POST.get("description", "")
+        r.kind = request.POST.get("kind", r.kind)
+        r.severity = request.POST.get("severity", r.severity)
+        r.state = request.POST.get("state", r.state)
+        r.attack_techniques = _parse_list(request.POST.get("attack_techniques", ""))
+        r.owasp = _parse_list(request.POST.get("owasp", ""))
+        r.sigma_yaml = new_yaml
+        if changed:
+            r.version += 1
+            RuleVersion.objects.create(
+                rule=r, version=r.version, sigma_yaml=new_yaml, author=request.user)
+        r.save()
+        messages.success(request, "Сохранено")
+        return redirect("rules:detail", pk=r.pk)
+    return _render_form(request, r)
+
+
+def _render_form(request, rule):
+    return render(request, "rules/form.html", {
+        "rule": rule,
+        "severities": Rule.Severity.choices,
+        "states":     Rule.State.choices,
+        "kinds":      Rule.Kind.choices,
+    })
+
+
+@login_required
+@require_perm("manage_rules")
+@require_POST
+def rule_toggle(request, pk):
+    r = get_object_or_404(scoped(Rule, request), pk=pk)
+    r.state = Rule.State.DISABLED if r.state == Rule.State.ENABLED else Rule.State.ENABLED
+    r.save(update_fields=["state"])
+    messages.success(request, f"Правило переведено в состояние: {r.get_state_display()}")
+    return redirect("rules:detail", pk=pk)
+
+
+@login_required
+@require_perm("manage_rules")
+@require_POST
+def rule_delete(request, pk):
+    r = get_object_or_404(scoped(Rule, request), pk=pk)
+    r.delete()
+    messages.success(request, "Правило удалено")
+    return redirect("rules:list")

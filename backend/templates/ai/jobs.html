@@ -1,0 +1,62 @@
+{% extends "base.html" %}{% load siem_nav %}{% load siem_filters %}
+{% block title %}Задания ИИ{% endblock %}
+{% block content %}
+<div class="flex items-center gap-2 mb-2">
+  <h1 class="text-xl font-semibold">ИИ-аналитика</h1>
+  {% include "partials/section_help.html" with key="ai" %}
+</div>
+{% include "ai/_tabs.html" %}
+
+<form method="get" class="flex flex-wrap gap-2 mb-4 bg-white p-3 border border-slate-200 rounded">
+  {% include "partials/org_filter.html" %}
+  {% include "partials/multiselect.html" with name="type"   label="Тип"    options=job_types selected=filters.type|jsonify %}
+  {% include "partials/multiselect.html" with name="status" label="Статус" options=statuses  selected=filters.status|jsonify %}
+  {% include "partials/filter_apply_button.html" %}
+  {% if filters.type or filters.status %}
+    <a href="{% url 'ai:jobs' %}" class="px-3 py-1.5 rounded border border-slate-200 text-sm">Сброс</a>
+  {% endif %}
+</form>
+
+<div class="bg-white border border-slate-200 rounded">
+  <table class="text-sm w-full">
+    <thead class="text-left text-slate-600 text-xs uppercase tracking-wide">
+      <tr>
+        <th class="px-3 py-2">Создано</th>
+        {% if request.all_orgs %}<th>Организация</th>{% endif %}
+        <th>Тип</th><th>Объект</th>
+        <th>Профиль</th>
+        <th>Статус</th><th>Длительность</th><th>Токены</th>
+      </tr>
+    </thead>
+    <tbody>
+    {% for j in jobs %}
+      <tr class="border-t border-slate-100 hover:bg-slate-50">
+        <td class="px-3 py-1.5">
+          <a href="{% url 'ai:job_detail' j.pk %}" class="text-blue-700 hover:underline">
+            {{ j.created_at|date:"d.m.Y H:i:s" }}
+          </a>
+        </td>
+        {% if request.all_orgs %}<td class="text-slate-500"><a href="{% filter_url organization=j.organization.id %}" class="hover:underline">{{ j.organization.name }}</a></td>{% endif %}
+        <td><a href="{% filter_url type=j.type %}" class="text-blue-700 hover:underline">{{ j.type }}</a></td>
+        <td>{{ j.object_type }}#{{ j.object_id }}</td>
+        <td class="text-xs">
+          {% if j.profile %}{{ j.profile.name }}{% else %}—{% endif %}
+        </td>
+        <td>
+          <a href="{% filter_url status=j.status %}" class="hover:underline">{{ j.get_status_display }}</a>
+        </td>
+        <td>{% if j.duration_ms %}{{ j.duration_ms }} мс{% else %}—{% endif %}</td>
+        <td class="text-xs">
+          {% if j.tokens_prompt or j.tokens_completion %}
+            {{ j.tokens_prompt }} → {{ j.tokens_completion }}
+          {% else %}—{% endif %}
+        </td>
+      </tr>
+    {% empty %}
+      <tr><td colspan="7" class="p-6 text-center text-slate-400">Заданий не найдено</td></tr>
+    {% endfor %}
+    </tbody>
+  </table>
+  {% include "partials/pagination.html" with page_obj=page_obj %}
+</div>
+{% endblock %}

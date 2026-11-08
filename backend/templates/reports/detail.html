@@ -1,0 +1,41 @@
+{% extends "base.html" %}{% load siem_nav %}
+{% block title %}Отчёт #{{ report.pk }}{% endblock %}
+{% block content %}
+{% has_perm "export" as can_delete %}
+<a href="{% url 'reports:list' %}" class="text-sm text-slate-500 hover:underline">← к списку</a>
+<div class="flex items-start justify-between mt-2 mb-4">
+  <h1 class="text-xl font-semibold">{{ report.get_template_display }}</h1>
+  <div class="flex gap-2">
+    {% if report.status == 'done' and report.file %}
+      <a href="{% url 'reports:download' report.pk %}"
+         class="px-3 py-1.5 rounded bg-slate-900 text-white text-sm">Скачать</a>
+    {% endif %}
+    {% if can_delete %}
+      <form method="post" action="{% url 'reports:delete' report.pk %}"
+            onsubmit="return confirm('Удалить отчёт?')">{% csrf_token %}
+        <button class="px-3 py-1.5 rounded border border-red-300 text-red-700 text-sm">Удалить</button>
+      </form>
+    {% endif %}
+  </div>
+</div>
+
+<div class="bg-white border border-slate-200 rounded p-4 text-sm grid grid-cols-2 gap-3">
+  <div><span class="text-slate-500">Создан:</span> {{ report.created_at|date:"d.m.Y H:i:s" }}</div>
+  <div><span class="text-slate-500">Завершён:</span> {{ report.finished_at|date:"d.m.Y H:i:s"|default:"—" }}</div>
+  <div><span class="text-slate-500">Период:</span>
+    {{ report.period_from|date:"d.m.Y"|default:"—" }} … {{ report.period_to|date:"d.m.Y"|default:"—" }}
+  </div>
+  <div><span class="text-slate-500">Автор:</span> {{ report.author.username|default:"—" }}</div>
+  <div><span class="text-slate-500">Статус:</span> {{ report.get_status_display }}</div>
+  <div><span class="text-slate-500">Файл:</span>
+    {% if report.file %}{{ report.file.name }}{% else %}—{% endif %}
+  </div>
+</div>
+
+{% if report.error %}
+<div class="bg-red-50 border border-red-200 rounded p-3 text-sm mt-4">
+  <div class="text-xs text-red-700 mb-1">Ошибка формирования</div>
+  <pre class="whitespace-pre-wrap text-xs">{{ report.error }}</pre>
+</div>
+{% endif %}
+{% endblock %}

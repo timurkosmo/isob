@@ -1,0 +1,6 @@
+<div class="flex gap-2 mb-4 border-b border-slate-200">
+  <a href="{% url 'alerts:list' %}"
+     class="px-4 py-2 text-sm {% if request.resolver_match.url_name == 'list' or request.resolver_match.url_name == 'detail' %}border-b-2 border-slate-900 font-semibold{% else %}text-slate-500{% endif %}">Оповещения</a>
+  <a href="{% url 'alerts:notifications_logs' %}"
+     class="px-4 py-2 text-sm {% if request.resolver_match.url_name == 'notifications_logs' or request.resolver_match.url_name == 'notifications_log_detail' %}border-b-2 border-slate-900 font-semibold{% else %}text-slate-500{% endif %}">Журнал отправок</a>
+</div>

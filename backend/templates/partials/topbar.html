@@ -1,0 +1,72 @@
+<div class="h-14 px-4 flex items-center gap-4"
+     x-data="{ orgMenu: false, userMenu: false }">
+
+  <button type="button" @click="sidebarCollapsed = !sidebarCollapsed"
+          class="p-2 rounded hover:bg-slate-100 text-slate-600"
+          :title="sidebarCollapsed ? 'Развернуть меню' : 'Свернуть меню'">
+    <svg xmlns="http://www.w3.org/2000/svg" class="w-5 h-5" fill="none"
+         viewBox="0 0 24 24" stroke="currentColor" stroke-width="2">
+      <path stroke-linecap="round" stroke-linejoin="round"
+            d="M3.75 6.75h16.5M3.75 12h16.5M3.75 17.25h16.5"/>
+    </svg>
+  </button>
+
+  <a href="/" class="flex items-center gap-3 font-semibold text-slate-900">
+    <img src="{{ brand.logo_url }}" alt="{{ brand.logo_alt }}" class="h-8 w-auto">
+    <div class="leading-tight">
+      <div class="text-slate-900 font-bold text-base">{{ brand.name }}</div>
+      <div class="text-[10px] text-slate-500 font-normal">{{ brand.full_name }}</div>
+    </div>
+  </a>
+
+  <div class="flex-1"></div>
+
+  <div class="flex items-center gap-2 text-sm">
+    {% if available_organizations %}
+    <div class="relative">
+      <button @click="orgMenu = !orgMenu"
+              class="flex items-center gap-2 px-3 py-1.5 rounded border border-slate-200 bg-white hover:bg-slate-50 text-sm">
+        {% if request.all_orgs %}
+          <span>🌐 Все организации</span>
+        {% else %}
+          <span>{{ current_organization.name|default:"Выберите компанию" }}</span>
+        {% endif %}
+        <span class="text-slate-400">▾</span>
+      </button>
+      <div x-show="orgMenu" x-cloak @click.outside="orgMenu = false"
+           class="absolute right-0 mt-1 w-80 bg-white border border-slate-200 rounded shadow-md z-50">
+        <form method="post" action="{% url 'accounts:switch_organization' %}">{% csrf_token %}
+          <button name="org_id" value="all" type="submit"
+                  class="w-full text-left px-3 py-2 hover:bg-slate-50 text-sm border-b border-slate-100
+                         {% if request.all_orgs %}bg-slate-100 font-semibold{% endif %}">
+            🌐 Все организации
+          </button>
+          {% for org in available_organizations %}
+            <button name="org_id" value="{{ org.id }}" type="submit"
+                    class="w-full text-left px-3 py-2 hover:bg-slate-50 text-sm
+                           {% if not request.all_orgs and org.id == current_organization.id %}bg-slate-100{% endif %}">
+              {{ org.name }}
+            </button>
+          {% endfor %}
+        </form>
+      </div>
+    </div>
+    {% endif %}
+
+    {% if user.is_authenticated %}
+      <div class="relative">
+        <button @click="userMenu = !userMenu" class="px-3 py-1.5 rounded hover:bg-slate-100">
+          {{ user.username }} <span class="text-slate-400">▾</span>
+        </button>
+        <div x-show="userMenu" x-cloak @click.outside="userMenu = false"
+             class="absolute right-0 mt-1 w-48 bg-white border border-slate-200 rounded shadow-md z-50">
+          <a href="{% url 'accounts:profile' %}" class="block px-3 py-2 hover:bg-slate-50">Профиль</a>
+          <a href="{% url 'accounts:tokens' %}"  class="block px-3 py-2 hover:bg-slate-50">API-токены</a>
+          <form method="post" action="{% url 'logout' %}">{% csrf_token %}
+            <button class="w-full text-left px-3 py-2 hover:bg-slate-50">Выйти</button>
+          </form>
+        </div>
+      </div>
+    {% endif %}
+  </div>
+</div>

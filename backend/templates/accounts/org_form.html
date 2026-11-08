@@ -1,0 +1,25 @@
+{% extends "base.html" %}{% load siem_nav %}
+{% block title %}Новая организация{% endblock %}
+{% block content %}
+<h1 class="text-xl font-semibold mb-4">Новая организация</h1>
+{% if messages %}{% for m in messages %}
+  <div class="mb-3 p-2 rounded bg-red-50 text-red-800 text-sm">{{ m }}</div>
+{% endfor %}{% endif %}
+<form method="post" class="bg-white border border-slate-200 rounded p-4 max-w-xl space-y-3 text-sm">
+  {% csrf_token %}
+  <div>
+    <label class="block text-slate-500 mb-1">Название</label>
+    <input name="name" required class="w-full px-3 py-1.5 border border-slate-200 rounded">
+  </div>
+  <div>
+    <label class="block text-slate-500 mb-1">Slug (для URL, латиница и дефисы)</label>
+    <input name="slug" class="w-full px-3 py-1.5 border border-slate-200 rounded"
+           placeholder="оставьте пустым — сгенерирую из названия">
+  </div>
+  <div class="flex gap-2">
+    <button class="px-4 py-2 rounded bg-slate-900 text-white">Создать</button>
+    <a href="{% url 'accounts:org_list' %}"
+       class="px-4 py-2 rounded border border-slate-200">Отмена</a>
+  </div>
+</form>
+{% endblock %}
