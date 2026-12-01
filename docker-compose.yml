@@ -22,6 +22,7 @@ x-env: &default-env
 
 services:
   postgres:
+    restart: unless-stopped
     image: postgres:16
     environment:
       POSTGRES_DB: siem
@@ -37,10 +38,12 @@ services:
       retries: 10
 
   valkey:
+    restart: unless-stopped
     image: valkey/valkey:8-alpine
     command: ["valkey-server", "--save", "", "--appendonly", "no"]
 
   meilisearch:
+    restart: unless-stopped
     image: getmeili/meilisearch:v1.10
     environment:
       MEILI_MASTER_KEY: ${MEILI_MASTER_KEY}
@@ -49,6 +52,7 @@ services:
       - meili:/meili_data
 
   kafka:
+    restart: unless-stopped
     image: apache/kafka:3.8.0
     environment:
       KAFKA_NODE_ID: "1"
@@ -69,6 +73,7 @@ services:
       - kafkadata:/var/lib/kafka/data
 
   web:
+    restart: unless-stopped
     build: { context: ./backend }
     command: >
       sh -c "python manage.py migrate --noinput &&
@@ -85,6 +90,7 @@ services:
       meilisearch: { condition: service_started }
 
   ingest:
+    restart: unless-stopped
     build: { context: ./workers/ingest }
     environment: *default-env
     ports:
@@ -93,37 +99,44 @@ services:
     depends_on: [kafka, postgres, web]
 
   normalizer:
+    restart: unless-stopped
     build: { context: ./workers/normalizer }
     environment: *default-env
     depends_on: [kafka]
 
   aggregator:
+    restart: unless-stopped
     build: { context: ./workers/aggregator }
     environment: *default-env
     depends_on: [kafka]
 
   enricher:
+    restart: unless-stopped
     build: { context: ./workers/enricher }
     environment: *default-env
     depends_on: [kafka, web]
 
   store_writer:
+    restart: unless-stopped
     build: { context: ./workers/store_writer }
     environment: *default-env
     depends_on: [kafka, postgres]
 
   search_indexer:
+    restart: unless-stopped
     build: { context: ./workers/search_indexer }
     environment: *default-env
     depends_on: [kafka, meilisearch]
 
 
   ai_worker:
+    restart: unless-stopped
     build: { context: ./workers/ai_worker }
     environment: *default-env
     depends_on: [postgres]
 
   correlator:
+    restart: unless-stopped
     build: { context: ./workers/correlator }
     environment: *default-env
     depends_on: [kafka, valkey, web]
