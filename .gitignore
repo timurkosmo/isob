@@ -1,4 +1,3 @@
-# Python
 __pycache__/
 *.py[cod]
 *$py.class
@@ -8,13 +7,11 @@ __pycache__/
 .installed.cfg
 *.egg
 
-# Virtualenv
 venv/
 .venv/
 env/
 ENV/
 
-# Django
 *.log
 local_settings.py
 db.sqlite3
@@ -22,41 +19,34 @@ db.sqlite3-journal
 /backend/media/
 /backend/staticfiles/
 
-# Environment
 .env
 .env.local
 .env.*.local
 !.env.example
 
-# IDE
 .vscode/
 .idea/
 *.swp
 *.swo
 *~
 .DS_Store
-
-# OS
 Thumbs.db
 
-# Docker
-# Не коммитим локальные overrides и данные, но docker-compose.*.yml
-# из проекта оставляем
+docker-compose.override.yml
 
-# Context exports
+/scripts/export_context.py
+/scripts/export_context.sh
+
 siem_context.md
 siem_backend.md
 siem_frontend.md
 siem_infra.md
 
-# Backups
 backup_*.sql
 *.bak
 
-# Dev tools
 .mypy_cache/
 .pytest_cache/
 .ruff_cache/
 
-# Node (если появится фронт)
 node_modules/
