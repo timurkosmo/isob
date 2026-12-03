@@ -50,3 +50,6 @@ backup_*.sql
 .ruff_cache/
 
 node_modules/
+
+# Служебная папка
+/scripts/
