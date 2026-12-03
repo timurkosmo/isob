@@ -130,6 +130,19 @@
       </li>
     {% endif %}
 
+    {% has_perm "manage_rules" as can %}
+    {% if can %}
+      {% nav_url 'signatures:feeds' as url %}
+      {% nav_active 'signatures:feeds' as active %}
+      <li>
+        <a href="{{ url }}" title="Базы сигнатур"
+           class="flex items-center gap-3 px-4 py-2 text-slate-700 hover:bg-slate-100 {% if active %}bg-slate-100 font-medium{% endif %}">
+          <span class="shrink-0">{% include "partials/icons.html" with name="signatures" %}</span>
+          <span x-show="!sidebarCollapsed" x-cloak class="truncate flex-1">Базы сигнатур</span>
+        </a>
+      </li>
+    {% endif %}
+
     {% has_perm "manage_lists" as can %}
     {% if can %}
       {% nav_url 'lists:list' as url %}

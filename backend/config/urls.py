@@ -19,6 +19,7 @@ urlpatterns = [
     path("alerts/",    include(("apps.alerts.urls",   "alerts"),    namespace="alerts")),
     path("incidents/", include(("apps.incidents.urls","incidents"), namespace="incidents")),
     path("rules/",     include(("apps.rules.urls",    "rules"),     namespace="rules")),
+    path("signatures/", include(("apps.signatures.urls", "signatures"), namespace="signatures")),
     path("lists/",     include(("apps.lists.urls",    "lists"),     namespace="lists")),
     path("ai/",        include(("apps.ai.urls",       "ai"),        namespace="ai")),
     path("reports/",   include(("apps.reports.urls",  "reports"),   namespace="reports")),

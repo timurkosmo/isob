@@ -33,6 +33,7 @@ INSTALLED_APPS = [
     "apps.dashboard",
     "apps.api",
     "apps.ingest",
+    "apps.signatures",
 ]
 
 MIDDLEWARE = [

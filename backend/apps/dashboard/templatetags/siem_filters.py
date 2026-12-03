@@ -81,3 +81,14 @@ def tag_options(tags):
 def simple_options(items):
     """Из списка строк делает [(x, x), ...]"""
     return [(x, x) for x in items]
+
+
+@register.filter
+def get_item(d, key):
+    """Доступ к элементу словаря по ключу из шаблона."""
+    if d is None:
+        return None
+    try:
+        return d.get(key)
+    except AttributeError:
+        return None

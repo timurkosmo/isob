@@ -1,0 +1,64 @@
+{% extends "base.html" %}{% load siem_nav %}{% load siem_filters %}
+{% block title %}Журнал импортов{% endblock %}
+{% block content %}
+<a href="{% url 'signatures:feeds' %}" class="text-sm text-slate-500 hover:underline">← к базам сигнатур</a>
+<h1 class="text-xl font-semibold mt-2 mb-4">Журнал импортов</h1>
+
+<form method="get" class="flex flex-wrap gap-2 mb-4 bg-white p-3 border border-slate-200 rounded">
+  {% include "partials/multiselect.html" with name="feed"   label="Источник" options=feed_options   selected=filters.feed|jsonify %}
+  {% include "partials/multiselect.html" with name="status" label="Статус"   options=status_options selected=filters.status|jsonify %}
+  {% include "partials/filter_apply_button.html" %}
+  {% if filters.feed or filters.status %}
+    <a href="{% url 'signatures:imports' %}" class="px-3 py-1.5 rounded border border-slate-200 text-sm">Сброс</a>
+  {% endif %}
+</form>
+
+<div class="bg-white border border-slate-200 rounded">
+  <table class="text-sm w-full">
+    <thead class="text-left text-slate-600 text-xs uppercase tracking-wide">
+      <tr>
+        <th class="px-3 py-2">Время</th>
+        {% if request.all_orgs %}<th>Компания</th>{% endif %}
+        <th>Источник</th>
+        <th>Статус</th>
+        <th>Добавлено</th>
+        <th>Обновлено</th>
+        <th>Пропущено</th>
+        <th>Всего</th>
+        <th>Длительность</th>
+        <th>Автор</th>
+      </tr>
+    </thead>
+    <tbody>
+    {% for imp in imports %}
+      <tr class="border-t border-slate-100 hover:bg-slate-50">
+        <td class="px-3 py-1.5">
+          <a href="{% url 'signatures:import_detail' imp.pk %}"
+             class="text-blue-700 hover:underline">{{ imp.started_at|date:"d.m.Y H:i:s" }}</a>
+        </td>
+        {% if request.all_orgs %}<td class="text-slate-500">{{ imp.organization.name }}</td>{% endif %}
+        <td>{{ imp.feed.name }}</td>
+        <td>
+          {% if imp.status == 'done' %}
+            <span class="px-2 py-0.5 rounded bg-green-100 text-green-800 text-xs">готово</span>
+          {% elif imp.status == 'run' %}
+            <span class="px-2 py-0.5 rounded bg-amber-100 text-amber-800 text-xs">в работе</span>
+          {% else %}
+            <span class="px-2 py-0.5 rounded bg-red-100 text-red-800 text-xs">ошибка</span>
+          {% endif %}
+        </td>
+        <td class="text-green-700">+{{ imp.rules_added }}</td>
+        <td class="text-blue-700">↻{{ imp.rules_updated }}</td>
+        <td class="text-slate-500">{{ imp.rules_skipped }}</td>
+        <td>{{ imp.rules_total }}</td>
+        <td class="text-xs">{{ imp.duration_ms }} мс</td>
+        <td class="text-xs">{{ imp.author.username|default:"-" }}</td>
+      </tr>
+    {% empty %}
+      <tr><td colspan="10" class="p-6 text-center text-slate-400">Импортов не найдено</td></tr>
+    {% endfor %}
+    </tbody>
+  </table>
+  {% include "partials/pagination.html" with page_obj=page_obj %}
+</div>
+{% endblock %}
