@@ -7,6 +7,7 @@ from . import views
 
 urlpatterns = [
     path("",                        views.alert_list,        name="list"),
+    path("export/", views.alerts_export_csv, name="export"),
     path("notifications/",          views.notifications_logs, name="notifications_logs"),
     path("notifications/<int:pk>/", views.notifications_log_detail, name="notifications_log_detail"),
     path("<int:pk>/",               views.alert_detail,      name="detail"),

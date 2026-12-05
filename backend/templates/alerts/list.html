@@ -7,6 +7,13 @@
 </div>
 {% include "alerts/_tabs.html" %}
 
+<div class="flex justify-end mb-3">
+  <a href="{% url 'alerts:export' %}?{{ request.GET.urlencode }}"
+     class="inline-flex items-center gap-1 text-sm text-blue-700 hover:underline">
+    {% include "partials/icons.html" with name="reports" %} Скачать CSV
+  </a>
+</div>
+
 <form method="get" class="bg-white p-3 border border-slate-200 rounded mb-4">
   {% include "partials/time_range.html" %}
 

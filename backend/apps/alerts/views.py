@@ -211,3 +211,58 @@ def alert_ai_triage(request, pk):
         messages.success(request,
             f"Задание на подсказку реагирования поставлено (профиль: {job.profile.name})")
     return redirect("alerts:detail", pk=a.pk)
+
+
+
+import csv
+from django.http import StreamingHttpResponse
+
+
+class _EchoCsv:
+    def write(self, value):
+        return value
+
+
+@login_required
+def alerts_export_csv(request):
+    qs = (scoped(Alert, request)
+          .select_related("rule", "asset", "organization"))
+
+    severity = request.GET.getlist("severity")
+    status = request.GET.getlist("status")
+    q = request.GET.get("q", "")
+    if severity: qs = qs.filter(severity__in=severity)
+    if status:   qs = qs.filter(status__in=status)
+    if q:        qs = qs.filter(rule__name__icontains=q)
+
+    tr = parse_time_range(request)
+    qs = qs.filter(created_at__gte=tr["since"], created_at__lte=tr["until"])
+    qs = qs.order_by("-created_at")[:50000]
+
+    writer = csv.writer(_EchoCsv(), delimiter=";")
+
+    def rows():
+        yield "\ufeff"
+        yield writer.writerow([
+            "Время", "Организация", "Критичность", "Статус",
+            "Правило", "Актив", "IP", "Пользователь",
+            "Событий", "Комментарий",
+        ])
+        for a in qs.iterator():
+            yield writer.writerow([
+                a.created_at.strftime("%d.%m.%Y %H:%M:%S"),
+                a.organization.name,
+                a.get_severity_display(),
+                a.get_status_display(),
+                a.rule.name if a.rule else "",
+                a.asset.name if a.asset else "",
+                str(a.subject_ip or ""),
+                a.subject_user or "",
+                a.evidence_count,
+                (a.note or "")[:500],
+            ])
+
+    response = StreamingHttpResponse(rows(), content_type="text/csv; charset=utf-8")
+    response["Content-Disposition"] = (
+        f"attachment; filename=alerts_{timezone.now():%Y%m%d_%H%M}.csv")
+    return response
