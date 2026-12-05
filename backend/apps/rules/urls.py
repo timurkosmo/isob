@@ -6,6 +6,7 @@ from django.urls import path
 from . import views
 
 urlpatterns = [
+    path("export/", views.rules_export_list, name="export_list"),
     path("bulk/", views.rule_bulk_action, name="bulk"),
     path("",                        views.rule_list,            name="list"),
     path("new/",                    views.rule_create,          name="create"),

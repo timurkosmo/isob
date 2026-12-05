@@ -267,3 +267,37 @@ def rule_export_yaml(request, pk):
     response = HttpResponse(content, content_type="application/x-yaml; charset=utf-8")
     response["Content-Disposition"] = f'attachment; filename="{r.slug}.yml"'
     return response
+
+
+
+from siem_core.exports import dispatch_export
+
+
+@login_required
+def rules_export_list(request):
+    qs = scoped(Rule, request).select_related("organization")
+
+    q = request.GET.get("q", "")
+    severity = request.GET.getlist("severity")
+    state = request.GET.getlist("state")
+    kind = request.GET.getlist("kind")
+    if q:        qs = qs.filter(name__icontains=q)
+    if severity: qs = qs.filter(severity__in=severity)
+    if state:    qs = qs.filter(state__in=state)
+    if kind:     qs = qs.filter(kind__in=kind)
+
+    qs = qs.order_by("name")[:50000]
+    headers = ["slug", "Название", "Тип", "Критичность", "Состояние",
+               "ATT&CK", "OWASP", "Версия", "Организация"]
+
+    def rows():
+        for r in qs.iterator():
+            yield [
+                r.slug, r.name, r.get_kind_display(),
+                r.get_severity_display(), r.get_state_display(),
+                ", ".join(r.attack_techniques or []),
+                ", ".join(r.owasp or []),
+                r.version, r.organization.name,
+            ]
+
+    return dispatch_export(request, "rules", "Правила", headers, rows())

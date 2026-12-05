@@ -9,6 +9,10 @@
     {% include "partials/section_help.html" with key="rules" %}
   </div>
   {% if can_manage %}
+    <a href="{% url 'rules:export_list' %}?{{ request.GET.urlencode }}&format=csv"
+       class="inline-flex items-center gap-1 text-sm text-slate-500 hover:text-slate-900 mr-3">CSV</a>
+    <a href="{% url 'rules:export_list' %}?{{ request.GET.urlencode }}&format=xlsx"
+       class="inline-flex items-center gap-1 text-sm text-slate-500 hover:text-slate-900 mr-3">XLSX</a>
     <a href="{% url 'rules:create' %}" class="inline-flex items-center gap-1 text-sm text-blue-700 hover:underline">{% include "partials/icons.html" with name="plus" %} Создать</a>
   {% endif %}
 </div>
