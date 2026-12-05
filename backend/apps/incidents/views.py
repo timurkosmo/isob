@@ -681,7 +681,7 @@ def incidents_export(request):
                "Создан", "Закрыт", "Организация"]
 
     def rows():
-        for i in qs.iterator():
+        for i in qs.iterator(chunk_size=500):
             yield [
                 i.number, i.title,
                 i.get_status_display(), i.get_priority_display(),
