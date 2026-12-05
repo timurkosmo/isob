@@ -56,7 +56,10 @@
 </div>
 
 {% if rule.sigma_yaml %}
-<h2 class="font-semibold mb-2">Содержимое правила (Sigma YAML)</h2>
+<div class="flex items-center gap-2 mb-2">
+  <h2 class="font-semibold">Содержимое правила (Sigma YAML)</h2>
+  {% include "partials/copy_button.html" with value=rule.sigma_yaml label="Скопировать YAML" %}
+</div>
 <pre class="rounded text-xs overflow-x-auto"><code class="language-yaml">{{ rule.sigma_yaml }}</code></pre>
 <script>hljs.highlightAll();</script>
 {% endif %}
