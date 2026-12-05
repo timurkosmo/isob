@@ -27,15 +27,34 @@
   {% endif %}
 </form>
 
+<form method="post" action="{% url 'rules:bulk' %}"
+      x-data="{ selected: [], get all() { return document.querySelectorAll('.rule-check').length > 0 && this.selected.length === document.querySelectorAll('.rule-check').length }, toggleAll(ev) { const boxes = document.querySelectorAll('.rule-check'); if (ev.target.checked) { this.selected = Array.from(boxes).map(b => b.value); } else { this.selected = []; } } }">
+  {% csrf_token %}
+  <div x-show="selected.length > 0" x-cloak
+       class="bg-blue-50 border border-blue-200 rounded p-3 mb-3 flex items-center gap-3 text-sm">
+    <span>Выбрано: <span class="font-semibold" x-text="selected.length"></span></span>
+    <select name="bulk_action" class="px-2 py-1 border border-slate-200 rounded text-sm">
+      <option value="enable">Включить</option>
+      <option value="testing">В тестирование</option>
+      <option value="disable">Выключить</option>
+      <option value="delete">Удалить</option>
+    </select>
+    <button class="px-3 py-1 rounded bg-slate-900 text-white text-sm"
+            onclick="return confirm('Применить действие ко всем выбранным правилам?')">Применить</button>
+    <button type="button" @click="selected = []" class="text-xs text-slate-500 hover:underline">Снять выбор</button>
+  </div>
 <div class="bg-white border border-slate-200 rounded">
   <table class="text-sm w-full">
     <thead class="text-left text-slate-600 text-xs uppercase tracking-wide">
-      <tr><th class="px-3 py-2">Название</th><th>Тип</th><th>Критичность</th>
+      <tr>
+          <th class="px-2 py-2 w-8"><input type="checkbox" @change="toggleAll($event)" :checked="all"></th>
+          <th class="px-3 py-2">Название</th><th>Тип</th><th>Критичность</th>
           <th>Состояние</th><th>ATT&CK</th><th>Версия</th></tr>
     </thead>
     <tbody>
     {% for r in rules %}
       <tr class="border-t border-slate-100 hover:bg-slate-50">
+        <td class="px-2"><input type="checkbox" class="rule-check" name="rule_ids" :value="{{ r.pk }}" value="{{ r.pk }}" x-model="selected"></td>
         <td class="px-3 py-2">
           <a href="{% url 'rules:detail' r.pk %}" class="text-blue-700 hover:underline">{{ r.name }}</a>
           {% if r.slug|slice:":6" == "sigma-" %}
@@ -59,10 +78,11 @@
         <td>{{ r.version }}</td>
       </tr>
     {% empty %}
-      <tr><td colspan="6" class="p-6 text-center text-slate-400">Правил не найдено</td></tr>
+      <tr><td colspan="7" class="p-6 text-center text-slate-400">Правил не найдено</td></tr>
     {% endfor %}
     </tbody>
   </table>
   {% include "partials/pagination.html" with page_obj=page_obj %}
 </div>
+</form>
 {% endblock %}

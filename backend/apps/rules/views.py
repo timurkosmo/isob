@@ -221,3 +221,36 @@ def rule_delete(request, pk):
     r.delete()
     messages.success(request, "Правило удалено")
     return redirect("rules:list")
+
+
+
+@login_required
+@require_perm("manage_rules")
+@require_POST
+def rule_bulk_action(request):
+    """Массовое действие над выбранными правилами."""
+    ids = request.POST.getlist("rule_ids")
+    action = request.POST.get("bulk_action", "")
+    if not ids or not action:
+        messages.error(request, "Не выбраны правила или действие")
+        return redirect("rules:list")
+
+    qs = scoped(Rule, request).filter(id__in=ids)
+    count = qs.count()
+
+    if action == "enable":
+        qs.update(state=Rule.State.ENABLED)
+        messages.success(request, f"Включено правил: {count}")
+    elif action == "disable":
+        qs.update(state=Rule.State.DISABLED)
+        messages.success(request, f"Выключено правил: {count}")
+    elif action == "testing":
+        qs.update(state=Rule.State.TESTING)
+        messages.success(request, f"Переведено в тест: {count}")
+    elif action == "delete":
+        qs.delete()
+        messages.success(request, f"Удалено правил: {count}")
+    else:
+        messages.error(request, "Неизвестное действие")
+
+    return redirect("rules:list")
