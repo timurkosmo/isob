@@ -19,6 +19,7 @@
          class="px-3 py-1.5 border border-slate-200 rounded text-sm w-64">
   {% include "partials/multiselect.html" with name="severity" label="Критичность" options=severities selected=filters.severity|jsonify %}
   {% include "partials/multiselect.html" with name="state"    label="Состояние"   options=states     selected=filters.state|jsonify %}
+  {% include "partials/multiselect.html" with name="source"   label="Источник"   options=source_options selected=filters.source|jsonify %}
   {% include "partials/multiselect.html" with name="kind"     label="Тип"         options=kinds      selected=filters.kind|jsonify %}
   {% include "partials/filter_apply_button.html" %}
   {% if filters.q or filters.severity or filters.state or filters.kind %}

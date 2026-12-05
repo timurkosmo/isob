@@ -27,12 +27,24 @@ def rule_list(request):
         "severity":     request.GET.getlist("severity"),
         "state":        request.GET.getlist("state"),
         "kind":         request.GET.getlist("kind"),
+        "source":       request.GET.getlist("source"),
         "organization": request.GET.getlist("organization"),
     }
     if f["q"]:        qs = qs.filter(name__icontains=f["q"])
     if f["severity"]: qs = qs.filter(severity__in=f["severity"])
     if f["state"]:    qs = qs.filter(state__in=f["state"])
     if f["kind"]:     qs = qs.filter(kind__in=f["kind"])
+    if f["source"]:
+        from django.db.models import Q
+        src_q = Q()
+        for s in f["source"]:
+            if s == "manual":
+                src_q |= ~Q(slug__startswith="sigma-") & ~Q(slug__startswith="modsec-")
+            elif s == "sigma":
+                src_q |= Q(slug__startswith="sigma-")
+            elif s == "modsec":
+                src_q |= Q(slug__startswith="modsec-")
+        qs = qs.filter(src_q)
     if f["organization"]:
         qs = qs.filter(organization_id__in=f["organization"])
     page_obj = paginate(request, qs.order_by("name"), per_page=50)
@@ -43,6 +55,9 @@ def rule_list(request):
         "severities": Rule.Severity.choices,
         "states":     Rule.State.choices,
         "kinds":      Rule.Kind.choices,
+        "source_options": [("manual","Созданные вручную"),
+                            ("sigma","Импорт SigmaHQ"),
+                            ("modsec","Импорт ModSecurity CRS")],
     })
 
 
@@ -181,6 +196,9 @@ def _render_form(request, rule):
         "severities": Rule.Severity.choices,
         "states":     Rule.State.choices,
         "kinds":      Rule.Kind.choices,
+        "source_options": [("manual","Созданные вручную"),
+                            ("sigma","Импорт SigmaHQ"),
+                            ("modsec","Импорт ModSecurity CRS")],
     })
 
 
