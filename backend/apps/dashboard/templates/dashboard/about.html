@@ -1,0 +1,111 @@
+{% extends "base.html" %}{% load siem_nav %}
+{% block title %}О системе{% endblock %}
+{% block content %}
+<h1 class="text-xl font-semibold mb-6">О системе</h1>
+
+<div class="grid grid-cols-3 gap-4 mb-6">
+  <div class="col-span-2 space-y-4">
+
+    <section class="bg-white border border-slate-200 rounded p-5">
+      <h2 class="font-semibold mb-3">Назначение</h2>
+      <p class="text-sm leading-relaxed text-slate-700">
+        Информационная система обеспечения безопасности (ИСОБ) - корпоративная
+        платформа мониторинга информационной безопасности класса SIEM. Принимает
+        журналы событий от защищаемых активов, нормализует их по открытой схеме
+        Elastic Common Schema, применяет правила обнаружения в формате Sigma
+        и выявляет инциденты для последующего расследования. Поддерживает
+        многотенантный режим - обслуживание нескольких организаций в одной
+        инсталляции с изоляцией данных.
+      </p>
+    </section>
+
+    <section class="bg-white border border-slate-200 rounded p-5">
+      <h2 class="font-semibold mb-3">Соответствие стандартам</h2>
+      <ul class="text-sm space-y-2 text-slate-700">
+        <li><strong>MITRE ATT&CK</strong> - техники привязаны к правилам обнаружения.</li>
+        <li><strong>OWASP Top 10 (2021)</strong> - категории уязвимостей отмечены в правилах.</li>
+        <li><strong>NIST SP 800-61</strong> и <strong>ГОСТ Р 59709-2022</strong> - модель жизненного цикла инцидента.</li>
+        <li><strong>Elastic Common Schema</strong> - структура нормализованных событий.</li>
+        <li><strong>Sigma</strong> - открытый формат правил обнаружения.</li>
+        <li>Приказы ФСТЭК № 17, № 21, № 239 - требования к мониторингу и реагированию.</li>
+        <li>Национальный стандарт ГОСТ Р 59547-2021 - мониторинг информационной безопасности.</li>
+      </ul>
+    </section>
+
+    <section class="bg-white border border-slate-200 rounded p-5">
+      <h2 class="font-semibold mb-3">Технологическая основа</h2>
+      <table class="w-full text-sm">
+        <tbody>
+          <tr class="border-b border-slate-100">
+            <td class="py-1.5 text-slate-500 w-40">Серверная часть</td>
+            <td>Python 3.12, Django 5, Django REST framework</td>
+          </tr>
+          <tr class="border-b border-slate-100">
+            <td class="py-1.5 text-slate-500">База данных</td>
+            <td>PostgreSQL 16 с типом JSONB, партиционирование по суткам</td>
+          </tr>
+          <tr class="border-b border-slate-100">
+            <td class="py-1.5 text-slate-500">Очередь сообщений</td>
+            <td>Apache Kafka 3.8 (режим KRaft)</td>
+          </tr>
+          <tr class="border-b border-slate-100">
+            <td class="py-1.5 text-slate-500">Кэш и состояния</td>
+            <td>Valkey 8 (протокол RESP, совместим с Redis-клиентами)</td>
+          </tr>
+          <tr class="border-b border-slate-100">
+            <td class="py-1.5 text-slate-500">Поисковый индекс</td>
+            <td>Meilisearch 1.10</td>
+          </tr>
+          <tr class="border-b border-slate-100">
+            <td class="py-1.5 text-slate-500">Клиентская часть</td>
+            <td>Django-шаблоны, Alpine.js 3, Tailwind CSS</td>
+          </tr>
+          <tr class="border-b border-slate-100">
+            <td class="py-1.5 text-slate-500">Контейнеризация</td>
+            <td>Docker Compose, Nginx как обратный прокси</td>
+          </tr>
+          <tr>
+            <td class="py-1.5 text-slate-500">ИИ-подсистема</td>
+            <td>OpenAI-совместимые провайдеры: VisGPT, YandexGPT, GigaChat, локальный vLLM</td>
+          </tr>
+        </tbody>
+      </table>
+    </section>
+
+  </div>
+
+  <aside class="space-y-4">
+    <div class="bg-white border border-slate-200 rounded p-4 text-sm">
+      <h2 class="font-semibold mb-2">Версия</h2>
+      <div class="text-xs text-slate-500">Платформа</div>
+      <div class="font-mono">1.0.0</div>
+    </div>
+
+    <div class="bg-white border border-slate-200 rounded p-4 text-sm">
+      <h2 class="font-semibold mb-2">Правообладатель</h2>
+      <div>ООО «ВИС.центр»</div>
+      <a href="https://vis.center" target="_blank" rel="noopener"
+         class="text-xs text-blue-700 hover:underline">vis.center</a>
+    </div>
+
+    <div class="bg-white border border-slate-200 rounded p-4 text-sm">
+      <h2 class="font-semibold mb-2">Контакты</h2>
+      <a href="mailto:protect@vis.center" class="text-blue-700 hover:underline">protect@vis.center</a>
+    </div>
+
+    <div class="bg-white border border-slate-200 rounded p-4 text-sm">
+      <h2 class="font-semibold mb-2">Лицензии компонентов</h2>
+      {% if request.user.is_platform_staff or current_membership %}
+        <a href="{% url 'admin_panel:licenses' %}" class="text-blue-700 hover:underline text-sm">Открыть список</a>
+      {% else %}
+        <div class="text-slate-400 text-xs">доступно администратору</div>
+      {% endif %}
+    </div>
+  </aside>
+</div>
+
+<div class="text-xs text-slate-400 mt-6 pt-4 border-t border-slate-200">
+  ИСОБ - Информационная система обеспечения безопасности.
+  Разработано в ООО «ВИС.центр» - ИТ-интегратор. Все права защищены.
+</div>
+{% endblock %}

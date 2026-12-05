@@ -137,3 +137,8 @@ def quick_search(request):
 
     # По умолчанию - события с подстрокой
     return redirect(f"/events/?q={q}")
+
+
+@login_required
+def about(request):
+    return render(request, "dashboard/about.html")
