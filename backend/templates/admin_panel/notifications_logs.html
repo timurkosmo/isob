@@ -42,8 +42,15 @@
     </thead>
     <tbody>
     {% for l in logs %}
-      <tr class="border-t border-slate-100 hover:bg-slate-50">
+      <tr class="border-t border-slate-100 hover:bg-slate-50"
+          x-data="{ expanded: false }">
         <td class="px-3 py-1.5">
+          <button type="button" @click="expanded = !expanded"
+                  class="mr-1 text-slate-400 hover:text-slate-700 text-xs"
+                  :title="expanded ? 'Свернуть' : 'Развернуть'">
+            <span x-show="!expanded">▶</span>
+            <span x-show="expanded" x-cloak>▼</span>
+          </button>
           <a href="{% url 'admin_panel:notifications_log_detail' l.pk %}"
              class="text-blue-700 hover:underline">{{ l.created_at|date:"d.m.Y H:i:s" }}</a>
         </td>
@@ -69,6 +76,22 @@
         </td>
         <td class="text-xs">{{ l.http_status|default:"—" }}</td>
         <td class="text-xs">{{ l.duration_ms }}</td>
+      </tr>
+      <tr x-show="expanded" x-cloak class="bg-slate-50">
+        <td colspan="{% if request.all_orgs %}10{% else %}9{% endif %}" class="px-6 py-3 border-b border-slate-200">
+          <div class="grid grid-cols-2 gap-4 text-xs">
+            <div>
+              <div class="text-slate-500 uppercase tracking-wide mb-1">Запрос</div>
+              <pre class="bg-slate-900 text-slate-100 rounded p-2 overflow-x-auto max-h-40">{{ l.payload_preview|default:"(пусто)" }}</pre>
+            </div>
+            <div>
+              <div class="text-slate-500 uppercase tracking-wide mb-1">
+                Ответ {% if l.http_status %}(HTTP {{ l.http_status }}){% endif %}
+              </div>
+              <pre class="bg-slate-900 text-slate-100 rounded p-2 overflow-x-auto max-h-40">{{ l.response_preview|default:l.error|default:"(пусто)" }}</pre>
+            </div>
+          </div>
+        </td>
       </tr>
     {% empty %}
       <tr><td colspan="9" class="p-6 text-center text-slate-400">Записей не найдено</td></tr>
