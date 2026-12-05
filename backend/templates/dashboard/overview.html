@@ -77,6 +77,51 @@
 </section>
 {% endif %}
 
+<section class="grid grid-cols-2 gap-4 mb-4">
+  <div class="bg-white border border-slate-200 rounded p-4">
+    <h2 class="font-semibold mb-3 text-sm">Самые активные правила</h2>
+    <table class="w-full text-sm">
+      <tbody>
+      {% for r in top_rules %}
+        <tr class="border-t border-slate-100">
+          <td class="py-1.5">
+            <a href="{% url 'rules:detail' r.rule_id %}" class="text-blue-700 hover:underline">{{ r.rule__name }}</a>
+          </td>
+          <td class="text-right">
+            {% if r.rule__severity == 'critical' %}<span class="px-1.5 py-0.5 rounded bg-red-100 text-red-800 text-xs">Крит.</span>
+            {% elif r.rule__severity == 'high' %}<span class="px-1.5 py-0.5 rounded bg-orange-100 text-orange-800 text-xs">Высок.</span>
+            {% elif r.rule__severity == 'medium' %}<span class="px-1.5 py-0.5 rounded bg-amber-100 text-amber-800 text-xs">Средн.</span>
+            {% else %}<span class="px-1.5 py-0.5 rounded bg-slate-100 text-slate-600 text-xs">Низк.</span>{% endif %}
+          </td>
+          <td class="text-right text-slate-700 font-semibold w-16">{{ r.cnt }}</td>
+        </tr>
+      {% empty %}
+        <tr><td class="py-3 text-slate-400 text-center" colspan="3">Срабатываний не было</td></tr>
+      {% endfor %}
+      </tbody>
+    </table>
+  </div>
+
+  <div class="bg-white border border-slate-200 rounded p-4">
+    <h2 class="font-semibold mb-3 text-sm">Самые атакуемые активы</h2>
+    <table class="w-full text-sm">
+      <tbody>
+      {% for a in top_assets %}
+        <tr class="border-t border-slate-100">
+          <td class="py-1.5">
+            <a href="{% url 'assets:detail' a.asset_id %}" class="text-blue-700 hover:underline">{{ a.asset__name }}</a>
+            <span class="text-xs text-slate-400 ml-1">{{ a.asset__kind }}</span>
+          </td>
+          <td class="text-right text-slate-700 font-semibold w-16">{{ a.cnt }}</td>
+        </tr>
+      {% empty %}
+        <tr><td class="py-3 text-slate-400 text-center" colspan="2">Активность не зафиксирована</td></tr>
+      {% endfor %}
+      </tbody>
+    </table>
+  </div>
+</section>
+
 <section class="bg-white border border-slate-200 rounded p-4">
   <div class="flex items-center justify-between mb-3">
     <h2 class="font-semibold">Последние оповещения</h2>

@@ -50,6 +50,19 @@ def dashboard(request):
                           {"since": tr["since"], "until": tr["until"]}) if org_ids else {}
     events_total = sum(b["n"] for b in histogram) if histogram else 0
 
+    # Топ правил по числу срабатываний за период
+    from django.db.models import Count
+    top_rules = (alerts.exclude(rule__isnull=True)
+                        .values("rule_id", "rule__name", "rule__severity")
+                        .annotate(cnt=Count("id"))
+                        .order_by("-cnt")[:5])
+
+    # Топ активов по числу оповещений за период
+    top_assets = (alerts.exclude(asset__isnull=True)
+                         .values("asset_id", "asset__name", "asset__kind")
+                         .annotate(cnt=Count("id"))
+                         .order_by("-cnt")[:5])
+
     ctx = {
         "filters": {
             "range":   tr["range"],
@@ -74,6 +87,8 @@ def dashboard(request):
         "histogram_json": json.dumps(histogram, default=str, ensure_ascii=False),
         "max_n":        max_n,
         "facets":       facets,
+        "top_rules":    top_rules,
+        "top_assets":   top_assets,
         "recent_alerts": (alerts.select_related("rule", "asset", "organization")
                                 .order_by("-created_at")[:20]),
     }
