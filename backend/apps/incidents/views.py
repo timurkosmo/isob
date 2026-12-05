@@ -28,6 +28,11 @@ from .models import Incident, TimelineEntry
 @login_required
 def incidents_list(request):
     all_qs = scoped(Incident, request)
+    from django.db.models import Count
+    breakdown_qs = all_qs.values("status").annotate(n=Count("id"))
+    status_breakdown = {row["status"]: row["n"] for row in breakdown_qs}
+    status_total = sum(status_breakdown.values()) or 1
+
     incident_stats = {
         "total":      all_qs.count(),
         "open":       all_qs.exclude(status__in=["closed","false"]).count(),
@@ -74,6 +79,8 @@ def incidents_list(request):
     page_obj = paginate(request, qs.order_by(sort), per_page=50)
     return render(request, "incidents/list.html", {
         "incident_stats": incident_stats,
+        "status_breakdown": status_breakdown,
+        "status_total": status_total,
         "page_obj":   page_obj,
         "incidents":  page_obj.object_list,
         "filters":    f,
