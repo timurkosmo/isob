@@ -84,6 +84,12 @@
       <button type="button" @click="tab = 'python'"
               :class="tab === 'python' ? 'border-b-2 border-slate-900 font-semibold' : 'text-slate-500'"
               class="px-3 py-1.5 text-sm">Python</button>
+      <button type="button" @click="tab = 'journald'"
+              :class="tab === 'journald' ? 'border-b-2 border-slate-900 font-semibold' : 'text-slate-500'"
+              class="px-3 py-1.5 text-sm">journald (Linux)</button>
+      <button type="button" @click="tab = 'winlog'"
+              :class="tab === 'winlog' ? 'border-b-2 border-slate-900 font-semibold' : 'text-slate-500'"
+              class="px-3 py-1.5 text-sm">Windows</button>
     </div>
 
     <div x-show="tab === 'curl'" class="bg-slate-900 text-slate-100 rounded p-4 text-xs overflow-x-auto font-mono">
@@ -133,6 +139,51 @@ request.headers.Authorization = "Bearer {{ integration.token }}"
 request.headers.Content-Type  = "text/plain"</code></pre>
     </div>
     {% endif %}
+
+    <div x-show="tab === 'journald'" x-cloak>
+      <p class="text-xs text-slate-500 mb-2">
+        Отправка системного журнала Linux через systemd-journal-remote + rsyslog:
+      </p>
+      <pre class="bg-slate-900 text-slate-100 rounded p-4 text-xs overflow-x-auto"><code># /etc/rsyslog.d/90-isob-journal.conf
+module(load="omhttp")
+module(load="imjournal" StateFile="imjournal.state")
+
+if $syslogfacility-text == "auth" or $syslogfacility-text == "authpriv" then {
+    action(type="omhttp"
+        server="ingest.siem.vis.center"
+        serverport="443"
+        usehttps="on"
+        restpath="ingest/events/"
+        httpcontenttype="application/json"
+        httpheaderkey="Authorization"
+        httpheadervalue="Bearer {{ integration.token }}"
+        batch="on")
+}</code></pre>
+    </div>
+
+    <div x-show="tab === 'winlog'" x-cloak>
+      <p class="text-xs text-slate-500 mb-2">
+        Отправка журнала событий Windows через NXLog (бесплатная редакция CE):
+      </p>
+      <pre class="bg-slate-900 text-slate-100 rounded p-4 text-xs overflow-x-auto"><code># nxlog.conf
+&lt;Input eventlog&gt;
+    Module  im_msvistalog
+    Query   &lt;QueryList&gt;&lt;Query Id='0'&gt;&lt;Select Path='Security'&gt;*&lt;/Select&gt;&lt;/Query&gt;&lt;/QueryList&gt;
+&lt;/Input&gt;
+
+&lt;Output isob_http&gt;
+    Module  om_http
+    URL     https://ingest.siem.vis.center/ingest/events/
+    HTTPSAllowUntrusted FALSE
+    AddHeader Authorization: Bearer {{ integration.token }}
+    AddHeader Content-Type: application/json
+    ContentType application/json
+&lt;/Output&gt;
+
+&lt;Route r1&gt;
+    Path  eventlog =&gt; isob_http
+&lt;/Route&gt;</code></pre>
+    </div>
 
     <div x-show="tab === 'python'" x-cloak>
       <pre class="bg-slate-900 text-slate-100 rounded p-4 text-xs overflow-x-auto"><code>import requests
