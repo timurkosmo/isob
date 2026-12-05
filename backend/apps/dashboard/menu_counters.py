@@ -69,3 +69,33 @@ def menu_counters(request):
         counters["ai_fail"] = 0
 
     return {"menu_counters": counters}
+
+
+
+def topbar_alerts(request):
+    """Контекст-процессор. Последние критичные и высокие оповещения за 24ч."""
+    if not request.user.is_authenticated:
+        return {"topbar_alerts": []}
+
+    try:
+        from apps.alerts.models import Alert
+        if request.all_orgs:
+            org_ids = [o.id for o in request.available_organizations]
+        elif request.organization:
+            org_ids = [request.organization.id]
+        else:
+            return {"topbar_alerts": []}
+        if not org_ids:
+            return {"topbar_alerts": []}
+
+        last24 = timezone.now() - timedelta(hours=24)
+        qs = (Alert.objects.filter(
+                    organization_id__in=org_ids,
+                    severity__in=["critical", "high"],
+                    status__in=["new", "in_progress"],
+                    created_at__gte=last24)
+                 .select_related("rule")
+                 .order_by("-created_at")[:5])
+        return {"topbar_alerts": list(qs)}
+    except Exception:
+        return {"topbar_alerts": []}
