@@ -27,28 +27,28 @@
 
 <div class="grid grid-cols-4 gap-3 mb-4">
   <a href="{% url 'alerts:list' %}?severity=critical">
-    {% include "dashboard/_card.html" with title="Критичных" value=cards.critical tone="red" %}
+    {% include "dashboard/_card.html" with title="Критичных" value=cards.critical tone="red" hint="Оповещения высшего уровня за выбранный период. Требуют немедленного внимания аналитика." %}
   </a>
   <a href="{% url 'alerts:list' %}?severity=high">
-    {% include "dashboard/_card.html" with title="Высоких" value=cards.high tone="orange" %}
+    {% include "dashboard/_card.html" with title="Высоких" value=cards.high tone="orange" hint="Оповещения высокого уровня. Расследовать в приоритетном порядке." %}
   </a>
   <a href="{% url 'alerts:list' %}?severity=medium">
-    {% include "dashboard/_card.html" with title="Средних" value=cards.medium tone="amber" %}
+    {% include "dashboard/_card.html" with title="Средних" value=cards.medium tone="amber" hint="Оповещения среднего уровня. Расследовать в рабочем порядке." %}
   </a>
   <a href="{% url 'alerts:list' %}?severity=low">
-    {% include "dashboard/_card.html" with title="Низких" value=cards.low tone="slate" %}
+    {% include "dashboard/_card.html" with title="Низких" value=cards.low tone="slate" hint="Низкоприоритетные оповещения. Можно обрабатывать пакетно." %}
   </a>
   <a href="{% url 'incidents:list' %}?status=analysis&status=contain&status=eradicate&status=recover">
-    {% include "dashboard/_card.html" with title="Открытых инцидентов" value=cards.incidents_open tone="blue" %}
+    {% include "dashboard/_card.html" with title="Открытых инцидентов" value=cards.incidents_open tone="blue" hint="Инциденты в активной работе: анализ, сдерживание, устранение, восстановление." %}
   </a>
   <a href="{% url 'incidents:list' %}?status=analysis&status=contain&status=eradicate&status=recover&unassigned=1">
-    {% include "dashboard/_card.html" with title="Без ответственного" value=cards.incidents_unassigned tone="violet" %}
+    {% include "dashboard/_card.html" with title="Без ответственного" value=cards.incidents_unassigned tone="violet" hint="Открытые инциденты, за которые пока никто не взял ответственность." %}
   </a>
   <a href="{% url 'integrations:list' %}?state=delay&state=no_data&state=error">
-    {% include "dashboard/_card.html" with title="Проблемных интеграций" value=cards.integrations_problem tone="rose" %}
+    {% include "dashboard/_card.html" with title="Проблемных интеграций" value=cards.integrations_problem tone="rose" hint="Интеграции в состоянии задержка, нет данных или ошибки разбора." %}
   </a>
   <a href="{% url 'assets:list' %}">
-    {% include "dashboard/_card.html" with title="Активов" value=cards.assets_total tone="emerald" %}
+    {% include "dashboard/_card.html" with title="Активов" value=cards.assets_total tone="emerald" hint="Общее число защищаемых активов организации." %}
   </a>
 </div>
 

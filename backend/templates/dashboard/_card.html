@@ -1,4 +1,10 @@
-<div class="bg-white border border-slate-200 rounded p-4">
-  <div class="text-xs uppercase tracking-wide text-slate-500">{{ title }}</div>
+<div class="bg-white border border-slate-200 rounded p-4 hover:shadow-sm transition"
+     {% if hint %}title="{{ hint }}"{% endif %}>
+  <div class="flex items-center gap-1 text-xs uppercase tracking-wide text-slate-500">
+    <span>{{ title }}</span>
+    {% if hint %}
+      <span class="text-slate-300 cursor-help">?</span>
+    {% endif %}
+  </div>
   <div class="text-2xl font-semibold mt-1 text-{{ tone|default:'slate' }}-700">{{ value }}</div>
 </div>
