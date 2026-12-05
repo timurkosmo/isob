@@ -14,5 +14,6 @@ urlpatterns = [
     path("<int:pk>/",               views.rule_detail,          name="detail"),
     path("<int:pk>/edit/",          views.rule_edit,            name="edit"),
     path("<int:pk>/toggle/",        views.rule_toggle,          name="toggle"),
+    path("<int:pk>/export/", views.rule_export_yaml, name="export"),
     path("<int:pk>/delete/",        views.rule_delete,          name="delete"),
 ]

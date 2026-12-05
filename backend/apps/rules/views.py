@@ -254,3 +254,16 @@ def rule_bulk_action(request):
         messages.error(request, "Неизвестное действие")
 
     return redirect("rules:list")
+
+
+
+from django.http import HttpResponse
+
+
+@login_required
+def rule_export_yaml(request, pk):
+    r = get_object_or_404(scoped(Rule, request), pk=pk)
+    content = r.sigma_yaml or ""
+    response = HttpResponse(content, content_type="application/x-yaml; charset=utf-8")
+    response["Content-Disposition"] = f'attachment; filename="{r.slug}.yml"'
+    return response

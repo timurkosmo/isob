@@ -21,6 +21,8 @@
   <div class="flex gap-2">
     <a href="{% url 'rules:edit' rule.pk %}"
        class="px-3 py-1.5 rounded border border-slate-300 text-sm">Редактировать</a>
+    <a href="{% url 'rules:export' rule.pk %}"
+       class="px-3 py-1.5 rounded border border-slate-300 text-sm">Скачать YAML</a>
     <form method="post" action="{% url 'rules:toggle' rule.pk %}">{% csrf_token %}
       <button class="px-3 py-1.5 rounded border border-slate-300 text-sm">
         {% if rule.state == 'enabled' %}Выключить{% else %}Включить{% endif %}
