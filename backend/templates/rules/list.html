@@ -82,7 +82,9 @@
         <td>{{ r.version }}</td>
       </tr>
     {% empty %}
-      <tr><td colspan="7" class="p-6 text-center text-slate-400">Правил не найдено</td></tr>
+      <tr><td colspan="7" class="p-0">
+      {% include "partials/empty_state.html" with title="Правил не найдено" hint="Создайте первое правило или загрузите готовые из открытых источников." action_url="/rules/new/" action_label="Создать правило" %}
+    </td></tr>
     {% endfor %}
     </tbody>
   </table>

@@ -87,7 +87,9 @@
         </td>
       </tr>
     {% empty %}
-      <tr><td colspan="7" class="p-6 text-center text-slate-400">Инцидентов не найдено</td></tr>
+      <tr><td colspan="7" class="p-0">
+      {% include "partials/empty_state.html" with title="Инцидентов не найдено" hint="Инциденты создаются из оповещений." %}
+    </td></tr>
     {% endfor %}
     </tbody>
   </table>

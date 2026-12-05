@@ -65,7 +65,9 @@
         <td><a href="{% filter_url status=a.status %}" class="text-blue-700 hover:underline">{{ a.get_status_display }}</a></td>
       </tr>
     {% empty %}
-      <tr><td colspan="8" class="p-6 text-center text-slate-400">Активов не найдено</td></tr>
+      <tr><td colspan="8" class="p-0">
+      {% include "partials/empty_state.html" with title="Активов не найдено" hint="Добавьте защищаемые объекты вашей инфраструктуры." action_url="/assets/new/" action_label="Добавить актив" %}
+    </td></tr>
     {% endfor %}
     </tbody>
   </table>
