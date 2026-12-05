@@ -39,7 +39,13 @@ def alert_list(request):
     f["to_ms"]   = tr["to_ms"]
     f["refresh"] = tr["refresh"]
 
-    page_obj = paginate(request, qs.order_by("-created_at"), per_page=50)
+    sort = request.GET.get("sort", "-created_at")
+    allowed_sort = {"created_at", "-created_at", "severity", "-severity",
+                    "status", "-status", "rule__name", "-rule__name"}
+    if sort not in allowed_sort:
+        sort = "-created_at"
+    f["sort"] = sort
+    page_obj = paginate(request, qs.order_by(sort), per_page=50)
     alerts = list(page_obj.object_list)
 
     # Для каждого alert подгружаем уведомления
@@ -135,7 +141,13 @@ def notifications_logs(request):
     if _hours:
         qs = qs.filter(created_at__gte=timezone.now() - timedelta(hours=_hours))
 
-    page_obj = paginate(request, qs.order_by("-created_at"), per_page=50)
+    sort = request.GET.get("sort", "-created_at")
+    allowed_sort = {"created_at", "-created_at", "severity", "-severity",
+                    "status", "-status", "rule__name", "-rule__name"}
+    if sort not in allowed_sort:
+        sort = "-created_at"
+    f["sort"] = sort
+    page_obj = paginate(request, qs.order_by(sort), per_page=50)
     channels = (Channel.objects.for_org(request.organization).order_by("name")
                 if not request.all_orgs and request.organization else [])
     channel_options = [(str(c.id), c.name) for c in channels]

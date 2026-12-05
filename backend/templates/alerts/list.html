@@ -1,4 +1,4 @@
-{% extends "base.html" %}{% load siem_nav %}{% load siem_filters %}
+{% extends "base.html" %}{% load siem_nav %}{% load siem_filters %}{% load siem_sort %}
 {% block title %}Оповещения{% endblock %}
 {% block content %}
 <div class="flex items-center gap-2 mb-2">
@@ -25,10 +25,13 @@
   <table class="text-sm w-full">
     <thead class="text-left text-slate-600 text-xs uppercase tracking-wide">
       <tr>
-        <th class="px-3 py-2">Время</th>
+        <th class="px-3 py-2">{% sort_link "created_at" "Время" %}</th>
         {% if request.all_orgs %}<th>Компания</th>{% endif %}
-        <th>Критичность</th><th>Правило</th><th>Актив</th><th>Субъект</th>
-        <th>Уведомления</th><th>Статус</th>
+        <th>{% sort_link "severity" "Критичность" %}</th>
+        <th>{% sort_link "rule__name" "Правило" %}</th>
+        <th>Актив</th><th>Субъект</th>
+        <th>Уведомления</th>
+        <th>{% sort_link "status" "Статус" %}</th>
       </tr>
     </thead>
     <tbody>
