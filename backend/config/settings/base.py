@@ -49,6 +49,7 @@ MIDDLEWARE = [
     "django.contrib.messages.middleware.MessageMiddleware",
     "django.middleware.clickjacking.XFrameOptionsMiddleware",
     "apps.tenancy.middleware.CurrentOrganizationMiddleware",
+    "apps.accounts.throttle.LoginRateLimitMiddleware",
     "siem_core.middleware.SecurityHeadersMiddleware",
 ]
 
