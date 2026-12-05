@@ -4,7 +4,14 @@
 {% has_perm "manage_rules" as can_manage %}
 <a href="{% url 'rules:list' %}" class="text-sm text-slate-500 hover:underline">← к списку</a>
 <div class="flex items-start justify-between mt-2 mb-4">
-  <h1 class="text-xl font-semibold">{{ rule.name }}</h1>
+  <div>
+    <h1 class="text-xl font-semibold">{{ rule.name }}</h1>
+    {% if rule.slug|slice:":6" == "sigma-" %}
+      <div class="text-xs text-slate-500 mt-0.5">Правило импортировано из открытой базы SigmaHQ</div>
+    {% elif rule.slug|slice:":7" == "modsec-" %}
+      <div class="text-xs text-slate-500 mt-0.5">Правило импортировано из OWASP ModSecurity Core Rule Set</div>
+    {% endif %}
+  </div>
   {% if can_manage %}
   <div class="flex gap-2">
     <a href="{% url 'rules:edit' rule.pk %}"

@@ -38,6 +38,11 @@
       <tr class="border-t border-slate-100 hover:bg-slate-50">
         <td class="px-3 py-2">
           <a href="{% url 'rules:detail' r.pk %}" class="text-blue-700 hover:underline">{{ r.name }}</a>
+          {% if r.slug|slice:":6" == "sigma-" %}
+            <span class="ml-1 px-1.5 py-0.5 rounded bg-indigo-50 text-indigo-700 text-[10px]">SigmaHQ</span>
+          {% elif r.slug|slice:":7" == "modsec-" %}
+            <span class="ml-1 px-1.5 py-0.5 rounded bg-emerald-50 text-emerald-700 text-[10px]">ModSec CRS</span>
+          {% endif %}
           <div class="text-xs text-slate-400 font-mono">{{ r.slug }}</div>
         </td>
         <td><a href="{% filter_url kind=r.kind %}" class="text-blue-700 hover:underline">{{ r.get_kind_display }}</a></td>
