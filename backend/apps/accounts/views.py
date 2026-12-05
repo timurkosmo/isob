@@ -17,16 +17,60 @@ def _platform_staff(u):
     return u.is_authenticated and u.is_platform_staff
 
 
+# Разделы, у которых есть списки. При смене организации с детальной страницы
+# объекта — редиректим на список раздела, чтобы не получить 404 на чужом объекте.
+SECTION_LISTS = {
+    "/incidents/":    "/incidents/",
+    "/alerts/":       "/alerts/",
+    "/assets/":       "/assets/",
+    "/rules/":        "/rules/",
+    "/sources/":      "/sources/",
+    "/integrations/": "/integrations/",
+    "/lists/":        "/lists/",
+    "/reports/":      "/reports/",
+    "/events/":       "/events/",
+    "/ai/":           "/ai/",
+    "/signatures/":   "/signatures/",
+}
+
+
+def _safe_redirect_target(request):
+    """Возвращает безопасный URL после смены организации.
+    Если пользователь был на детальной карточке — редиректим на список.
+    Если на списке — остаёмся. Иначе на главную."""
+    referer = request.META.get("HTTP_REFERER", "/")
+    # Вытаскиваем path из referer
+    from urllib.parse import urlparse
+    try:
+        path = urlparse(referer).path or "/"
+    except Exception:
+        return "/"
+    # Если path начинается с одного из разделов и в нём больше трёх сегментов
+    # (значит это не корень списка, а что-то внутри) — редиректим на корень раздела.
+    for prefix, list_url in SECTION_LISTS.items():
+        if path.startswith(prefix):
+            # Остальное после префикса
+            rest = path[len(prefix):].strip("/")
+            if rest:
+                return list_url
+            return path
+    # Админский раздел и прочее — на главную
+    if path.startswith("/admin-panel/") or path.startswith("/accounts/"):
+        return "/"
+    return path
+
+
 @login_required
 def switch_organization(request):
     if request.method != "POST":
         return HttpResponseBadRequest("POST only")
     raw = request.POST.get("org_id", "")
-    # Специальный режим: все доступные организации
+    target = _safe_redirect_target(request)
+
     if raw == "all":
         request.session["org_id"] = None
         request.session["all_orgs"] = True
-        return redirect(request.META.get("HTTP_REFERER", "/"))
+        return redirect(target)
     try:
         org_id = int(raw)
     except ValueError:
@@ -39,7 +83,7 @@ def switch_organization(request):
         return HttpResponseForbidden("Нет доступа")
     request.session["org_id"] = org_id
     request.session["all_orgs"] = False
-    return redirect(request.META.get("HTTP_REFERER", "/"))
+    return redirect(target)
 
 
 # -------- Профиль --------
