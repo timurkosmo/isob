@@ -45,25 +45,43 @@ def alert_list(request):
     if sort not in allowed_sort:
         sort = "-created_at"
     f["sort"] = sort
-    page_obj = paginate(request, qs.order_by(sort), per_page=50)
-    alerts = list(page_obj.object_list)
+    group_mode = request.GET.get("grouped") == "1"
+    f["grouped"] = "1" if group_mode else ""
 
-    # Для каждого alert подгружаем уведомления
-    from apps.notifications.models import NotificationLog
-    alert_ids = [str(a.id) for a in alerts]
-    logs = (NotificationLog.objects
-            .filter(object_type="alert", object_id__in=alert_ids)
-            .select_related("channel")
-            .order_by("-created_at"))
-    log_map = {}
-    for l in logs:
-        log_map.setdefault(l.object_id, []).append(l)
-    for a in alerts:
-        a.sent_logs = log_map.get(str(a.id), [])
+    if group_mode:
+        from django.db.models import Count, Max, Min
+        grouped_qs = (qs.values("rule_id", "rule__name", "subject_ip",
+                                 "severity", "asset_id", "asset__name",
+                                 "organization__name")
+                        .annotate(cnt=Count("id"),
+                                   last=Max("created_at"),
+                                   first=Min("created_at"))
+                        .order_by("-last"))
+        page_obj = paginate(request, grouped_qs, per_page=50)
+        alerts = list(page_obj.object_list)
+        # Пропускаем блок логов уведомлений для группировки
+    else:
+        page_obj = paginate(request, qs.order_by(sort), per_page=50)
+        alerts = list(page_obj.object_list)
+
+    # Для каждого alert подгружаем уведомления (только в обычном режиме)
+    if not group_mode:
+        from apps.notifications.models import NotificationLog
+        alert_ids = [str(a.id) for a in alerts]
+        logs = (NotificationLog.objects
+                .filter(object_type="alert", object_id__in=alert_ids)
+                .select_related("channel")
+                .order_by("-created_at"))
+        log_map = {}
+        for l in logs:
+            log_map.setdefault(l.object_id, []).append(l)
+        for a in alerts:
+            a.sent_logs = log_map.get(str(a.id), [])
 
     return render(request, "alerts/list.html", {
         "page_obj": page_obj,
         "alerts":   alerts,
+        "group_mode": group_mode,
         "filters":  f,
         "severities": Alert.Severity.choices,
         "statuses":   Alert.Status.choices,
@@ -214,17 +232,14 @@ def alert_ai_triage(request, pk):
 
 
 
-import csv
-from django.http import StreamingHttpResponse
 
 
-class _EchoCsv:
-    def write(self, value):
-        return value
+
+from siem_core.exports import dispatch_export
 
 
 @login_required
-def alerts_export_csv(request):
+def alerts_export(request):
     qs = (scoped(Alert, request)
           .select_related("rule", "asset", "organization"))
 
@@ -239,17 +254,13 @@ def alerts_export_csv(request):
     qs = qs.filter(created_at__gte=tr["since"], created_at__lte=tr["until"])
     qs = qs.order_by("-created_at")[:50000]
 
-    writer = csv.writer(_EchoCsv(), delimiter=";")
+    headers = ["Время", "Организация", "Критичность", "Статус",
+               "Правило", "Актив", "IP", "Пользователь",
+               "Событий", "Комментарий"]
 
     def rows():
-        yield "\ufeff"
-        yield writer.writerow([
-            "Время", "Организация", "Критичность", "Статус",
-            "Правило", "Актив", "IP", "Пользователь",
-            "Событий", "Комментарий",
-        ])
         for a in qs.iterator():
-            yield writer.writerow([
+            yield [
                 a.created_at.strftime("%d.%m.%Y %H:%M:%S"),
                 a.organization.name,
                 a.get_severity_display(),
@@ -260,9 +271,6 @@ def alerts_export_csv(request):
                 a.subject_user or "",
                 a.evidence_count,
                 (a.note or "")[:500],
-            ])
+            ]
 
-    response = StreamingHttpResponse(rows(), content_type="text/csv; charset=utf-8")
-    response["Content-Disposition"] = (
-        f"attachment; filename=alerts_{timezone.now():%Y%m%d_%H%M}.csv")
-    return response
+    return dispatch_export(request, "alerts", "Оповещения", headers, rows())
