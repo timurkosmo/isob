@@ -8,6 +8,7 @@ from . import views
 urlpatterns = [
     path("",                  views.admin_home,          name="home"),
     path("audit/",            views.audit_log,           name="audit"),
+    path("audit/export/", views.audit_export_csv, name="audit_export"),
     path("system/",           views.system_status,       name="system"),
     path("licenses/",         views.licenses,            name="licenses"),
 

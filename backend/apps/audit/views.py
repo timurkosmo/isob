@@ -394,3 +394,65 @@ def licenses(request):
         ("Sigma",             "SigmaHQ (Florian Roth, Thomas Patzke и др.)",   "DRL-1.1",         "Открытый формат правил обнаружения"),
     ]
     return render(request, "admin_panel/licenses.html", {"components": components})
+
+
+
+import csv
+from django.http import StreamingHttpResponse
+
+
+class _Echo:
+    """Псевдо-файл для потокового CSV."""
+    def write(self, value):
+        return value
+
+
+@login_required
+@require_perm("manage_org")
+def audit_export_csv(request):
+    qs = AuditEntry.objects.all()
+    if not request.user.is_platform_staff and request.organization:
+        qs = qs.filter(organization_id=request.organization.id)
+
+    action = request.GET.get("action", "")
+    object_type = request.GET.getlist("object_type")
+    user_id = request.GET.get("user", "")
+    range_filter = request.GET.get("range", "")
+
+    if action:
+        qs = qs.filter(action__icontains=action)
+    if object_type:
+        qs = qs.filter(object_type__in=object_type)
+    if user_id:
+        try:
+            qs = qs.filter(user_id=int(user_id))
+        except ValueError:
+            pass
+    hours = {"1h": 1, "24h": 24, "7d": 168, "30d": 720}.get(range_filter)
+    if hours:
+        qs = qs.filter(created_at__gte=timezone.now() - timedelta(hours=hours))
+
+    qs = qs.order_by("-created_at")[:50000]
+
+    writer = csv.writer(_Echo(), delimiter=";")
+
+    def rows():
+        yield "\ufeff"
+        yield writer.writerow(["Время", "Организация", "Пользователь",
+                                "Действие", "Тип объекта", "ID объекта",
+                                "Детали"])
+        for e in qs.iterator():
+            yield writer.writerow([
+                e.created_at.strftime("%d.%m.%Y %H:%M:%S"),
+                e.organization_id or "",
+                e.user_id or "",
+                e.action,
+                e.object_type,
+                e.object_id,
+                str(e.payload)[:500],
+            ])
+
+    response = StreamingHttpResponse(rows(), content_type="text/csv; charset=utf-8")
+    response["Content-Disposition"] = (
+        f"attachment; filename=audit_{timezone.now():%Y%m%d_%H%M}.csv")
+    return response
