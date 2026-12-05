@@ -78,3 +78,10 @@ def dashboard(request):
                                 .order_by("-created_at")[:20]),
     }
     return render(request, "dashboard/overview.html", ctx)
+
+
+from django.views.generic import TemplateView
+
+class RobotsView(TemplateView):
+    template_name = "robots.txt"
+    content_type = "text/plain"
