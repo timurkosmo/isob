@@ -19,7 +19,9 @@
     </div>
   </a>
 
-  <form method="get" action="{% url 'quick_search' %}" class="w-64 mx-4">
+  <div class="flex-1"></div>
+
+  <form method="get" action="{% url 'quick_search' %}" class="w-80">
     <input name="q" type="search"
            placeholder="Поиск: IP, INC-..., slug, актив"
            class="w-full px-3 py-1.5 border border-slate-200 rounded text-sm">
