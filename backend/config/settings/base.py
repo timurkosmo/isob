@@ -179,3 +179,10 @@ LOGGING = {
         "level": "INFO",
     },
 }
+
+
+# ---- Безопасность сессий ----
+# Автовыход после 2 часов неактивности
+SESSION_COOKIE_AGE = 2 * 60 * 60  # 7200 секунд
+SESSION_SAVE_EVERY_REQUEST = True  # обновляем срок жизни при каждом запросе
+SESSION_EXPIRE_AT_BROWSER_CLOSE = False  # можно поменять на True если нужно
