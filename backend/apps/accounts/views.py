@@ -252,3 +252,34 @@ def org_members(request, pk):
             Membership.objects.filter(id=mid, organization=org).update(role=role)
             messages.success(request, "Роль изменена")
     return redirect("accounts:org_detail", pk=pk)
+
+
+
+@user_passes_test(_platform_staff)
+def user_activity(request, pk):
+    """Журнал действий конкретного пользователя."""
+    user = get_object_or_404(User, pk=pk)
+
+    from apps.audit.models import AuditEntry
+    from siem_core.pagination import paginate
+
+    qs = AuditEntry.objects.filter(user_id=user.id).order_by("-created_at")
+    page_obj = paginate(request, qs, per_page=50)
+
+    # Статистика за 30 дней
+    from datetime import timedelta
+    from django.utils import timezone
+    last30 = timezone.now() - timedelta(days=30)
+    stats = {
+        "total":   qs.count(),
+        "last30":  qs.filter(created_at__gte=last30).count(),
+        "logins":  qs.filter(action="login").count(),
+        "fails":   qs.filter(action="login_failed").count(),
+    }
+
+    return render(request, "accounts/user_activity.html", {
+        "target_user": user,
+        "page_obj": page_obj,
+        "entries": page_obj.object_list,
+        "stats": stats,
+    })

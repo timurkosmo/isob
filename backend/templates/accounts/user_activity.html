@@ -1,0 +1,46 @@
+{% extends "base.html" %}{% load siem_filters %}
+{% block title %}Активность {{ target_user.username }}{% endblock %}
+{% block content %}
+<a href="javascript:history.back()" class="text-sm text-slate-500 hover:underline">← назад</a>
+
+<h1 class="text-xl font-semibold mt-2 mb-4">
+  Активность пользователя: {{ target_user.get_full_name|default:target_user.username }}
+  <span class="text-sm text-slate-400 font-normal">@{{ target_user.username }}</span>
+</h1>
+
+<div class="grid grid-cols-4 gap-3 mb-4">
+  {% include "dashboard/_card.html" with title="Всего действий" value=stats.total tone="slate" %}
+  {% include "dashboard/_card.html" with title="За 30 дней" value=stats.last30 tone="blue" %}
+  {% include "dashboard/_card.html" with title="Входов" value=stats.logins tone="emerald" %}
+  {% include "dashboard/_card.html" with title="Неудачных входов" value=stats.fails tone="red" %}
+</div>
+
+<div class="bg-white border border-slate-200 rounded">
+  <table class="text-sm w-full">
+    <thead class="text-left text-slate-600 text-xs uppercase tracking-wide">
+      <tr>
+        <th class="px-3 py-2">Время</th>
+        <th>Организация</th>
+        <th>Действие</th>
+        <th>Объект</th>
+        <th>Детали</th>
+      </tr>
+    </thead>
+    <tbody>
+    {% for e in entries %}
+      <tr class="border-t border-slate-100 hover:bg-slate-50">
+        <td class="px-3 py-1.5">{{ e.created_at|date:"d.m.Y H:i:s" }}</td>
+        <td>{{ e.organization_id|default:"—" }}</td>
+        <td class="text-xs font-mono">{{ e.action }}</td>
+        <td>{% if e.object_type %}{{ e.object_type }}#{{ e.object_id }}{% else %}—{% endif %}</td>
+        <td class="text-xs text-slate-500 truncate max-w-[400px]"
+            title="{{ e.payload }}">{{ e.payload }}</td>
+      </tr>
+    {% empty %}
+      <tr><td colspan="5" class="p-6 text-center text-slate-400">Действий не зафиксировано</td></tr>
+    {% endfor %}
+    </tbody>
+  </table>
+  {% include "partials/pagination.html" with page_obj=page_obj %}
+</div>
+{% endblock %}

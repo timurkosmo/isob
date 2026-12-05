@@ -24,7 +24,7 @@
     <tbody>
     {% for m in members %}
       <tr class="border-t border-slate-100">
-        <td class="px-3 py-2">{{ m.user.username }} <span class="text-slate-400">({{ m.user.email }})</span></td>
+        <td class="px-3 py-2"><a href="{% url 'accounts:user_activity' m.user.id %}" class="text-blue-700 hover:underline">{{ m.user.username }}</a> <span class="text-slate-400">({{ m.user.email }})</span></td>
         <td>
           <form method="post" action="{% url 'accounts:org_members' org.pk %}" class="inline-flex gap-1 items-center">
             {% csrf_token %}
