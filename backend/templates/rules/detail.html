@@ -1,4 +1,9 @@
-{% extends "base.html" %}{% load siem_nav %}
+{% extends "base.html" %}
+{% block head %}
+  <link rel="stylesheet" href="https://cdn.jsdelivr.net/gh/highlightjs/[email protected]/build/styles/github.min.css">
+  <script src="https://cdn.jsdelivr.net/gh/highlightjs/[email protected]/build/highlight.min.js"></script>
+  <script src="https://cdn.jsdelivr.net/gh/highlightjs/[email protected]/build/languages/yaml.min.js"></script>
+{% endblock %}{% load siem_nav %}
 {% block title %}{{ rule.name }}{% endblock %}
 {% block content %}
 {% has_perm "manage_rules" as can_manage %}
@@ -50,7 +55,8 @@
 
 {% if rule.sigma_yaml %}
 <h2 class="font-semibold mb-2">Содержимое правила (Sigma YAML)</h2>
-<pre class="bg-slate-900 text-slate-100 rounded p-4 text-xs overflow-x-auto">{{ rule.sigma_yaml }}</pre>
+<pre class="rounded text-xs overflow-x-auto"><code class="language-yaml">{{ rule.sigma_yaml }}</code></pre>
+<script>hljs.highlightAll();</script>
 {% endif %}
 
 <h2 class="font-semibold mt-6 mb-2">История версий</h2>

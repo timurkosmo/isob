@@ -40,6 +40,7 @@
       font-size: 0.75rem;
     }
   </style>
+{% block head %}{% endblock %}
 </head>
 <body class="bg-slate-50 text-slate-800"
       x-data="{ sidebarCollapsed: localStorage.getItem('sidebar_collapsed') === '1' }"

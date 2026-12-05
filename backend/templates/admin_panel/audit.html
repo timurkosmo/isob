@@ -7,10 +7,14 @@
 </div>
 {% include "admin_panel/_tabs.html" %}
 
-<div class="flex justify-end mb-3">
-  <a href="{% url 'admin_panel:audit_export' %}?{{ request.GET.urlencode }}"
+<div class="flex justify-end mb-3 gap-3">
+  <a href="{% url 'admin_panel:audit_export' %}?{{ request.GET.urlencode }}&format=csv"
      class="inline-flex items-center gap-1 text-sm text-blue-700 hover:underline">
     {% include "partials/icons.html" with name="reports" %} Скачать CSV
+  </a>
+  <a href="{% url 'admin_panel:audit_export' %}?{{ request.GET.urlencode }}&format=xlsx"
+     class="inline-flex items-center gap-1 text-sm text-blue-700 hover:underline">
+    {% include "partials/icons.html" with name="reports" %} Скачать XLSX
   </a>
 </div>
 
