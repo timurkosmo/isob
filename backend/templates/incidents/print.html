@@ -52,7 +52,7 @@
       <tr><td class="py-1 text-slate-500">Категория</td>
           <td>{{ incident.category|default:"—" }}</td></tr>
       <tr><td class="py-1 text-slate-500">Ответственный</td>
-          <td>{{ incident.assignee.get_full_name|default:incident.assignee.username|default:"не назначен" }}</td></tr>
+          <td>{% if incident.assignee %}{{ incident.assignee.get_full_name|default:incident.assignee.username }}{% else %}не назначен{% endif %}</td></tr>
       <tr><td class="py-1 text-slate-500">Открыт</td>
           <td>{{ incident.created_at|date:"d.m.Y H:i" }}</td></tr>
       <tr><td class="py-1 text-slate-500">Закрыт</td>
