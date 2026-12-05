@@ -343,6 +343,14 @@
              }'>
       <h2 class="font-semibold mb-3 text-sm">Ответственный</h2>
       {% if can_handle %}
+        {% if incident.assignee_id != request.user.id %}
+          <form method="post" action="{% url 'incidents:assign' incident.pk %}" class="mb-2 quick_take">{% csrf_token %}
+            <input type="hidden" name="user_id" value="me">
+            <button class="w-full px-3 py-1.5 rounded bg-blue-600 text-white hover:bg-blue-700 text-xs">
+              Взять инцидент на себя
+            </button>
+          </form>
+        {% endif %}
         <form method="post" action="{% url 'incidents:assign' incident.pk %}"
               class="space-y-2">{% csrf_token %}
           <select name="user_id" x-model="current"
