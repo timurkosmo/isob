@@ -1,8 +1,5 @@
 {% load static %}{% load siem_nav %}<!doctype html>
-<html lang="ru"
-      x-data="{ theme: localStorage.getItem('theme') || 'light' }"
-      x-init="$watch('theme', v => { localStorage.setItem('theme', v); document.documentElement.classList.toggle('dark', v === 'dark'); }); document.documentElement.classList.toggle('dark', theme === 'dark')"
-      :class="{ 'dark': theme === 'dark' }">
+<html lang="ru">
 <head>
   <meta charset="utf-8">
   <title>{% block title %}SIEM{% endblock %} — {{ brand.name }}</title>
@@ -10,7 +7,6 @@
   <link rel="apple-touch-icon" href="{% static 'img/favicon.svg' %}">
   <meta name="viewport" content="width=device-width, initial-scale=1">
   <script defer src="https://cdn.jsdelivr.net/npm/alpinejs@3.14.1/dist/cdn.min.js"></script>
-  <script>tailwind = { config: { darkMode: "class" } };</script>
   <script src="https://cdn.tailwindcss.com"></script>
   <style>
     [x-cloak]{display:none!important}
@@ -45,7 +41,7 @@
     }
   </style>
 </head>
-<body class="bg-slate-50 text-slate-800 dark:bg-slate-900 dark:text-slate-100"
+<body class="bg-slate-50 text-slate-800"
       x-data="{ sidebarCollapsed: localStorage.getItem('sidebar_collapsed') === '1' }"
       x-init="$watch('sidebarCollapsed', v => localStorage.setItem('sidebar_collapsed', v ? '1' : '0'))">
 
