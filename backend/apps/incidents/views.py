@@ -1,3 +1,4 @@
+from datetime import timedelta
 # ИСОБ - Информационная система обеспечения безопасности.
 # Разработано в ООО "ВИС центр" (https://vis.center) - ИТ-интегратор.
 # Все права защищены.
@@ -26,9 +27,21 @@ from .models import Incident, TimelineEntry
 
 @login_required
 def incidents_list(request):
-    qs = (scoped(Incident, request)
-          .select_related("organization", "assignee")
-          .prefetch_related("assets"))
+    all_qs = scoped(Incident, request)
+    incident_stats = {
+        "total":      all_qs.count(),
+        "open":       all_qs.exclude(status__in=["closed","false"]).count(),
+        "in_work":    all_qs.filter(status__in=["contain","eradicate","recover"]).count(),
+        "p1_p2_open": all_qs.filter(priority__in=["p1","p2"])
+                             .exclude(status__in=["closed","false"]).count(),
+        "unassigned": all_qs.filter(assignee__isnull=True)
+                             .exclude(status__in=["closed","false"]).count(),
+        "closed_7d":  all_qs.filter(status="closed",
+                                     closed_at__gte=timezone.now() - timedelta(days=7)).count(),
+    }
+
+    qs = (all_qs.select_related("organization", "assignee")
+                .prefetch_related("assets"))
     f = {
         "q":          request.GET.get("q", ""),
         "status":     request.GET.getlist("status"),
@@ -53,6 +66,7 @@ def incidents_list(request):
 
     page_obj = paginate(request, qs.order_by("-created_at"), per_page=50)
     return render(request, "incidents/list.html", {
+        "incident_stats": incident_stats,
         "page_obj":   page_obj,
         "incidents":  page_obj.object_list,
         "filters":    f,

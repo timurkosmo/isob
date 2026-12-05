@@ -6,6 +6,27 @@
   {% include "partials/section_help.html" with key="incidents" %}
 </div>
 
+<div class="grid grid-cols-6 gap-3 mb-4">
+  <a href="{% url 'incidents:list' %}">
+    {% include "dashboard/_card.html" with title="Всего" value=incident_stats.total tone="slate" hint="Общее число инцидентов за всё время" %}
+  </a>
+  <a href="{% url 'incidents:list' %}?status=analysis&status=contain&status=eradicate&status=recover">
+    {% include "dashboard/_card.html" with title="Открытых" value=incident_stats.open tone="blue" hint="Инциденты, не закрытые и не отмеченные ложными" %}
+  </a>
+  <a href="{% url 'incidents:list' %}?status=contain&status=eradicate&status=recover">
+    {% include "dashboard/_card.html" with title="В работе" value=incident_stats.in_work tone="amber" hint="Сдерживание, устранение или восстановление" %}
+  </a>
+  <a href="{% url 'incidents:list' %}?priority=p1&priority=p2&status=analysis&status=contain&status=eradicate&status=recover">
+    {% include "dashboard/_card.html" with title="Критичных и высоких" value=incident_stats.p1_p2_open tone="red" hint="Открытые инциденты с приоритетом P1 и P2" %}
+  </a>
+  <a href="{% url 'incidents:list' %}?unassigned=1">
+    {% include "dashboard/_card.html" with title="Без ответственного" value=incident_stats.unassigned tone="violet" hint="Открытые инциденты, за которые никто не взял ответственность" %}
+  </a>
+  <a href="{% url 'incidents:list' %}?status=closed">
+    {% include "dashboard/_card.html" with title="Закрыто за 7 дней" value=incident_stats.closed_7d tone="emerald" hint="Инциденты, закрытые за последнюю неделю" %}
+  </a>
+</div>
+
 <form method="get" class="bg-white p-3 border border-slate-200 rounded mb-4">
   {% include "partials/time_range.html" %}
 
