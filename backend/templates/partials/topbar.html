@@ -19,7 +19,11 @@
     </div>
   </a>
 
-  <div class="flex-1"></div>
+  <form method="get" action="{% url 'quick_search' %}" class="flex-1 max-w-md mx-4">
+    <input name="q" type="search"
+           placeholder="Найти по IP, номеру инцидента, slug правила или имени актива"
+           class="w-full px-3 py-1.5 border border-slate-200 rounded text-sm">
+  </form>
 
   <div class="flex items-center gap-2 text-sm">
     {% if available_organizations %}

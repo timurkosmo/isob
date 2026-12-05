@@ -100,3 +100,40 @@ from django.views.generic import TemplateView
 class RobotsView(TemplateView):
     template_name = "robots.txt"
     content_type = "text/plain"
+
+
+
+@login_required
+def quick_search(request):
+    """Умный поиск: по префиксу инцидента, IP, slug правила, имени актива."""
+    from django.shortcuts import redirect
+    q = (request.GET.get("q") or "").strip()
+    if not q:
+        return redirect("dashboard")
+
+    # Номер инцидента: INC-2026-0042
+    if q.upper().startswith("INC-"):
+        from apps.incidents.models import Incident
+        inc = scoped(Incident, request).filter(number=q.upper()).first()
+        if inc:
+            return redirect("incidents:detail", pk=inc.pk)
+
+    # Похоже на IP
+    import re
+    if re.fullmatch(r"\d{1,3}(?:\.\d{1,3}){3}", q):
+        return redirect(f"/events/?ip={q}")
+
+    # Пробуем slug правила
+    from apps.rules.models import Rule
+    r = scoped(Rule, request).filter(slug=q).first()
+    if r:
+        return redirect("rules:detail", pk=r.pk)
+
+    # Пробуем имя актива
+    from apps.assets.models import Asset
+    a = scoped(Asset, request).filter(name__iexact=q).first()
+    if a:
+        return redirect("assets:detail", pk=a.pk)
+
+    # По умолчанию - события с подстрокой
+    return redirect(f"/events/?q={q}")
