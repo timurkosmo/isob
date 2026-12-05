@@ -1,3 +1,7 @@
+# ИСОБ - Информационная система обеспечения безопасности.
+# Разработано в ООО "ВИС центр" (https://vis.center) - ИТ-интегратор.
+# Все права защищены.
+
 from django.contrib.auth.models import AbstractUser
 from django.db import models
 

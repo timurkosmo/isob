@@ -1,3 +1,7 @@
+# ИСОБ - Информационная система обеспечения безопасности.
+# Разработано в ООО "ВИС центр" (https://vis.center) - ИТ-интегратор.
+# Все права защищены.
+
 from .base import *   # noqa
 DEBUG = False
 SECURE_PROXY_SSL_HEADER = ("HTTP_X_FORWARDED_PROTO", "https")

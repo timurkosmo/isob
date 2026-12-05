@@ -1,3 +1,7 @@
+# ИСОБ - Информационная система обеспечения безопасности.
+# Разработано в ООО "ВИС центр" (https://vis.center) - ИТ-интегратор.
+# Все права защищены.
+
 COMPOSE_DEV = docker compose -f docker-compose.yml -f docker-compose.dev.yml
 
 .PHONY: up down logs build migrate shell seed reset ps dev dev-down dev-logs dev-shell dev-seed

@@ -1,3 +1,7 @@
+# ИСОБ - Информационная система обеспечения безопасности.
+# Разработано в ООО "ВИС центр" (https://vis.center) - ИТ-интегратор.
+# Все права защищены.
+
 """Постановка задач ИИ в очередь. Используется из views и management-команд."""
 from .models import AIProfile, AIJob
 from .resolver import resolve_profile

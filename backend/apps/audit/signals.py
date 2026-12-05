@@ -1,3 +1,7 @@
+# ИСОБ - Информационная система обеспечения безопасности.
+# Разработано в ООО "ВИС центр" (https://vis.center) - ИТ-интегратор.
+# Все права защищены.
+
 from django.contrib.auth.signals import (user_logged_in, user_logged_out,
                                           user_login_failed)
 from django.dispatch import receiver
