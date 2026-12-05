@@ -615,3 +615,27 @@ def incident_ai_triage(request, pk):
         messages.success(request,
             f"Подсказка поставлена в очередь (профиль: {job.profile.name})")
     return redirect("incidents:detail", pk=inc.pk)
+
+
+
+@login_required
+def incident_print(request, pk):
+    qs = (scoped(Incident, request)
+          .select_related("organization", "assignee")
+          .prefetch_related("assets", "timeline"))
+    inc = get_object_or_404(qs, pk=pk)
+    timeline = inc.timeline.select_related("author").order_by("-occurred_at")
+
+    alert_ids = [t.payload.get("alert_id") for t in timeline
+                 if t.kind == "alert" and t.payload.get("alert_id")]
+    linked_alerts = (Alert.objects.filter(id__in=alert_ids,
+                                           organization=inc.organization)
+                                   .select_related("rule")
+                                   .order_by("-created_at"))
+
+    return render(request, "incidents/print.html", {
+        "incident": inc,
+        "timeline": timeline,
+        "linked_alerts": linked_alerts,
+        "now": timezone.now(),
+    })

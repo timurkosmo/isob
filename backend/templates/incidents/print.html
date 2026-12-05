@@ -1,0 +1,165 @@
+{% load static %}{% load siem_nav %}<!doctype html>
+<html lang="ru">
+<head>
+  <meta charset="utf-8">
+  <title>Инцидент {{ incident.number }} - печать</title>
+  <script src="https://cdn.tailwindcss.com"></script>
+  <style>
+    @page { size: A4; margin: 15mm; }
+    @media print {
+      body { -webkit-print-color-adjust: exact; print-color-adjust: exact; }
+      .no-print { display: none !important; }
+    }
+    body { font-family: ui-sans-serif, system-ui, sans-serif; }
+    h1, h2 { margin: 0 0 8px 0; }
+    .section { page-break-inside: avoid; }
+  </style>
+</head>
+<body class="bg-white text-slate-900 p-6 text-sm leading-relaxed">
+
+  <div class="no-print mb-4 flex gap-2 border-b border-slate-200 pb-3">
+    <button onclick="window.print()"
+            class="px-3 py-1.5 rounded bg-slate-900 text-white text-sm">Печать / сохранить как PDF</button>
+    <a href="{% url 'incidents:detail' incident.pk %}"
+       class="px-3 py-1.5 rounded border border-slate-300 text-sm">Назад</a>
+  </div>
+
+  <header class="mb-6 pb-3 border-b-2 border-slate-900">
+    <div class="flex justify-between items-start mb-2">
+      <div>
+        <div class="text-xs uppercase text-slate-500 tracking-wide mb-1">
+          Карточка инцидента информационной безопасности
+        </div>
+        <h1 class="text-2xl font-bold">{{ incident.number }}</h1>
+        <div class="text-lg mt-1">{{ incident.title }}</div>
+      </div>
+      <div class="text-right text-xs text-slate-600">
+        <div>{{ incident.organization.name }}</div>
+        <div>Распечатано: {{ now|date:"d.m.Y H:i" }}</div>
+      </div>
+    </div>
+  </header>
+
+  <section class="section mb-5">
+    <h2 class="text-sm font-bold uppercase tracking-wide text-slate-600 mb-2 border-b border-slate-200 pb-1">
+      Основные сведения
+    </h2>
+    <table class="w-full text-sm">
+      <tr><td class="py-1 text-slate-500 w-40">Статус</td>
+          <td>{{ incident.get_status_display }}</td></tr>
+      <tr><td class="py-1 text-slate-500">Приоритет</td>
+          <td>{{ incident.get_priority_display }}</td></tr>
+      <tr><td class="py-1 text-slate-500">Категория</td>
+          <td>{{ incident.category|default:"—" }}</td></tr>
+      <tr><td class="py-1 text-slate-500">Ответственный</td>
+          <td>{{ incident.assignee.get_full_name|default:incident.assignee.username|default:"не назначен" }}</td></tr>
+      <tr><td class="py-1 text-slate-500">Открыт</td>
+          <td>{{ incident.created_at|date:"d.m.Y H:i" }}</td></tr>
+      <tr><td class="py-1 text-slate-500">Закрыт</td>
+          <td>{{ incident.closed_at|date:"d.m.Y H:i"|default:"—" }}</td></tr>
+      {% if incident.close_reason %}
+      <tr><td class="py-1 text-slate-500">Причина закрытия</td>
+          <td>{{ incident.close_reason }}</td></tr>
+      {% endif %}
+    </table>
+  </section>
+
+  {% if incident.description %}
+  <section class="section mb-5">
+    <h2 class="text-sm font-bold uppercase tracking-wide text-slate-600 mb-2 border-b border-slate-200 pb-1">
+      Описание
+    </h2>
+    <div class="whitespace-pre-wrap text-sm">{{ incident.description }}</div>
+  </section>
+  {% endif %}
+
+  <section class="section mb-5">
+    <h2 class="text-sm font-bold uppercase tracking-wide text-slate-600 mb-2 border-b border-slate-200 pb-1">
+      Затронутые активы ({{ incident.assets.count }})
+    </h2>
+    {% if incident.assets.all %}
+      <ul class="list-disc pl-5">
+      {% for a in incident.assets.all %}
+        <li>{{ a.name }} <span class="text-slate-500">— {{ a.get_kind_display }}, критичность {{ a.criticality }}</span></li>
+      {% endfor %}
+      </ul>
+    {% else %}
+      <div class="text-slate-500 italic">не привязаны</div>
+    {% endif %}
+  </section>
+
+  {% if linked_alerts %}
+  <section class="section mb-5">
+    <h2 class="text-sm font-bold uppercase tracking-wide text-slate-600 mb-2 border-b border-slate-200 pb-1">
+      Связанные оповещения ({{ linked_alerts|length }})
+    </h2>
+    <table class="w-full text-xs">
+      <thead>
+        <tr class="border-b border-slate-200 text-slate-500">
+          <th class="text-left py-1">Время</th>
+          <th class="text-left">Правило</th>
+          <th class="text-left">Критичность</th>
+          <th class="text-left">Субъект</th>
+        </tr>
+      </thead>
+      <tbody>
+      {% for a in linked_alerts %}
+        <tr class="border-b border-slate-100">
+          <td class="py-1">{{ a.created_at|date:"d.m H:i" }}</td>
+          <td>{{ a.rule.name|default:"—" }}</td>
+          <td>{{ a.get_severity_display }}</td>
+          <td>{{ a.subject_ip|default:a.subject_user|default:"—" }}</td>
+        </tr>
+      {% endfor %}
+      </tbody>
+    </table>
+  </section>
+  {% endif %}
+
+  <section class="section mb-5">
+    <h2 class="text-sm font-bold uppercase tracking-wide text-slate-600 mb-2 border-b border-slate-200 pb-1">
+      Таймлайн действий
+    </h2>
+    {% if timeline %}
+    <table class="w-full text-xs">
+      <tbody>
+      {% for t in timeline reversed %}
+        <tr class="border-b border-slate-100 align-top">
+          <td class="py-1 pr-3 text-slate-500 whitespace-nowrap">
+            {{ t.occurred_at|date:"d.m H:i" }}
+          </td>
+          <td class="py-1 pr-3 text-slate-500 whitespace-nowrap">
+            {{ t.author.username|default:"system" }}
+          </td>
+          <td class="py-1">
+            {% if t.kind == 'status' %}
+              Смена статуса: {{ t.payload.from }} → {{ t.payload.to }}
+            {% elif t.kind == 'priority' %}
+              Приоритет: {{ t.payload.from }} → {{ t.payload.to }}
+            {% elif t.kind == 'assign' %}
+              Назначен: {{ t.payload.from }} → {{ t.payload.to }}
+            {% elif t.kind == 'alert' %}
+              Связано оповещение #{{ t.payload.alert_id }}{% if t.payload.rule %} - {{ t.payload.rule }}{% endif %}
+            {% elif t.kind == 'comment' %}
+              Комментарий: {{ t.payload.text }}
+            {% elif t.kind == 'close' %}
+              Закрытие: {{ t.payload.reason }}{% if t.payload.comment %} - {{ t.payload.comment }}{% endif %}
+            {% else %}
+              {{ t.get_kind_display }} {{ t.payload }}
+            {% endif %}
+          </td>
+        </tr>
+      {% endfor %}
+      </tbody>
+    </table>
+    {% else %}
+      <div class="text-slate-500 italic">таймлайн пуст</div>
+    {% endif %}
+  </section>
+
+  <footer class="mt-8 pt-3 border-t border-slate-200 text-xs text-slate-500 flex justify-between">
+    <div>ИСОБ - Информационная система обеспечения безопасности</div>
+    <div>{{ incident.organization.name }}</div>
+  </footer>
+</body>
+</html>
