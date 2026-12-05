@@ -64,7 +64,14 @@ def incidents_list(request):
     f["to_ms"]   = tr["to_ms"]
     f["refresh"] = tr["refresh"]
 
-    page_obj = paginate(request, qs.order_by("-created_at"), per_page=50)
+    sort = request.GET.get("sort", "-created_at")
+    allowed_sort = {"created_at","-created_at","priority","-priority",
+                    "status","-status","title","-title",
+                    "closed_at","-closed_at"}
+    if sort not in allowed_sort:
+        sort = "-created_at"
+    f["sort"] = sort
+    page_obj = paginate(request, qs.order_by(sort), per_page=50)
     return render(request, "incidents/list.html", {
         "incident_stats": incident_stats,
         "page_obj":   page_obj,

@@ -1,4 +1,4 @@
-{% extends "base.html" %}{% load siem_nav %}{% load siem_filters %}
+{% extends "base.html" %}{% load siem_nav %}{% load siem_filters %}{% load siem_sort %}
 {% block title %}Инциденты{% endblock %}
 {% block content %}
 <div class="flex items-center gap-2 mb-4">
@@ -47,7 +47,11 @@
       <tr>
         <th class="px-3 py-2">Номер</th>
         {% if request.all_orgs %}<th>Компания</th>{% endif %}
-        <th>Название</th><th>Статус</th><th>Приоритет</th><th>Активы</th><th>Создан</th><th>Открыт</th>
+        <th>{% sort_link "title" "Название" %}</th>
+        <th>{% sort_link "status" "Статус" %}</th>
+        <th>{% sort_link "priority" "Приоритет" %}</th>
+        <th>Активы</th>
+        <th>{% sort_link "created_at" "Создан" %}</th><th>Открыт</th>
       </tr>
     </thead>
     <tbody>
