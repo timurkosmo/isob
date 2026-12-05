@@ -96,3 +96,21 @@ def get_item(d, key):
         return d.get(key)
     except AttributeError:
         return None
+
+
+@register.filter
+def age_short(dt):
+    """Короткая форма 'сколько прошло': 2д, 5ч, 30м."""
+    if not dt:
+        return "—"
+    from django.utils import timezone
+    now = timezone.now()
+    delta = now - dt
+    secs = int(delta.total_seconds())
+    if secs < 60:
+        return f"{secs}с"
+    if secs < 3600:
+        return f"{secs // 60}м"
+    if secs < 86400:
+        return f"{secs // 3600}ч"
+    return f"{secs // 86400}д"

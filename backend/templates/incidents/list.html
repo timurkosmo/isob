@@ -47,7 +47,7 @@
       <tr>
         <th class="px-3 py-2">Номер</th>
         {% if request.all_orgs %}<th>Компания</th>{% endif %}
-        <th>Название</th><th>Статус</th><th>Приоритет</th><th>Активы</th><th>Создан</th>
+        <th>Название</th><th>Статус</th><th>Приоритет</th><th>Активы</th><th>Создан</th><th>Открыт</th>
       </tr>
     </thead>
     <tbody>
@@ -70,6 +70,13 @@
           {% if i.assets.count > 3 %}<span class="text-slate-400">+{{ i.assets.count|add:"-3" }}</span>{% endif %}
         </td>
         <td>{{ i.created_at|date:"d.m.Y H:i" }}</td>
+        <td>
+          {% if i.status in "closed,false" %}
+            <span class="text-slate-400">—</span>
+          {% else %}
+            <span class="px-2 py-0.5 rounded bg-slate-100 text-slate-700 text-xs">{{ i.created_at|age_short }}</span>
+          {% endif %}
+        </td>
       </tr>
     {% empty %}
       <tr><td colspan="7" class="p-6 text-center text-slate-400">Инцидентов не найдено</td></tr>
