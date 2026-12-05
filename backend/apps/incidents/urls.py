@@ -6,6 +6,7 @@ from django.urls import path
 from . import views
 
 urlpatterns = [
+    path("export/",  views.incidents_export,  name="export"),
     path("",                    views.incidents_list,    name="list"),
     path("<int:pk>/",           views.incident_detail,   name="detail"),
     path("<int:pk>/print/",     views.incident_print,    name="print"),

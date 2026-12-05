@@ -646,3 +646,44 @@ def incident_print(request, pk):
         "linked_alerts": linked_alerts,
         "now": timezone.now(),
     })
+
+
+
+from siem_core.exports import dispatch_export
+
+
+@login_required
+def incidents_export(request):
+    qs = (scoped(Incident, request)
+          .select_related("organization", "assignee")
+          .prefetch_related("assets"))
+
+    q = request.GET.get("q", "")
+    status = request.GET.getlist("status")
+    priority = request.GET.getlist("priority")
+    if q: qs = qs.filter(title__icontains=q)
+    if status:   qs = qs.filter(status__in=status)
+    if priority: qs = qs.filter(priority__in=priority)
+
+    tr = parse_time_range(request)
+    qs = qs.filter(created_at__gte=tr["since"], created_at__lte=tr["until"])
+    qs = qs.order_by("-created_at")[:50000]
+
+    headers = ["Номер", "Название", "Статус", "Приоритет",
+               "Категория", "Ответственный", "Активы",
+               "Создан", "Закрыт", "Организация"]
+
+    def rows():
+        for i in qs.iterator():
+            yield [
+                i.number, i.title,
+                i.get_status_display(), i.get_priority_display(),
+                i.category or "",
+                i.assignee.get_full_name() if i.assignee else "",
+                ", ".join(a.name for a in i.assets.all()),
+                i.created_at.strftime("%d.%m.%Y %H:%M"),
+                i.closed_at.strftime("%d.%m.%Y %H:%M") if i.closed_at else "",
+                i.organization.name,
+            ]
+
+    return dispatch_export(request, "incidents", "Инциденты", headers, rows())
