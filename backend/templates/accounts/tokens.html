@@ -11,7 +11,10 @@
 <div class="bg-amber-50 border border-amber-300 rounded p-4 mb-4">
   <div class="text-sm font-semibold mb-1">Новый токен создан</div>
   <div class="text-xs text-amber-900 mb-2">Скопируйте его сейчас. После ухода со страницы токен больше не будет показан.</div>
-  <code class="block bg-white border border-amber-200 rounded p-2 font-mono text-xs break-all">{{ new_token_value }}</code>
+  <div class="flex items-start gap-1">
+    <code class="flex-1 bg-white border border-amber-200 rounded p-2 font-mono text-xs break-all">{{ new_token_value }}</code>
+    {% include "partials/copy_button.html" with value=new_token_value label="Скопировать токен" %}
+  </div>
 </div>
 {% endif %}
 

@@ -17,7 +17,7 @@
     {% else %}—{% endif %}
   </div>
   <div><span class="text-slate-500">IP:</span>
-    <span class="font-mono">{{ event.data.source.ip|default:"—" }}</span></div>
+    <span class="font-mono">{{ event.data.source.ip|default:"—" }}</span>{% if event.data.source.ip %} {% include "partials/copy_button.html" with value=event.data.source.ip %}{% endif %}</div>
   <div><span class="text-slate-500">Страна:</span>
     {{ event.data.source.geo.country_iso_code|default:"—" }}</div>
   <div><span class="text-slate-500">Метод:</span>
@@ -27,7 +27,7 @@
   <div><span class="text-slate-500">User-Agent:</span>
     <span class="font-mono text-xs">{{ event.data.user_agent.original|default:"—" }}</span></div>
   <div class="col-span-2"><span class="text-slate-500">Путь:</span>
-    <span class="font-mono text-xs">{{ event.data.url.path|default:"—" }}</span></div>
+    <span class="font-mono text-xs">{{ event.data.url.path|default:"—" }}</span>{% if event.data.url.path %} {% include "partials/copy_button.html" with value=event.data.url.path %}{% endif %}</div>
 </div>
 
 <h2 class="font-semibold mb-2">Полное содержимое</h2>
