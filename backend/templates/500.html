@@ -1,0 +1,17 @@
+{% load static %}<!doctype html>
+<html lang="ru">
+<head>
+  <meta charset="utf-8">
+  <title>500 - ошибка сервера</title>
+  <link rel="icon" type="image/svg+xml" href="{% static 'img/favicon.svg' %}">
+  <script src="https://cdn.tailwindcss.com"></script>
+</head>
+<body class="bg-slate-50 min-h-screen flex items-center justify-center">
+  <div class="text-center">
+    <div class="text-6xl font-bold text-slate-300 mb-2">500</div>
+    <h1 class="text-xl font-semibold text-slate-800 mb-1">Внутренняя ошибка сервера</h1>
+    <p class="text-sm text-slate-500 mb-6">Попробуйте позже. Если проблема повторяется - сообщите администратору.</p>
+    <a href="/" class="text-sm text-blue-700 hover:underline">На главную</a>
+  </div>
+</body>
+</html>
