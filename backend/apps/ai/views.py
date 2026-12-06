@@ -130,7 +130,7 @@ def providers_list(request):
 
 
 @login_required
-@require_perm("view_ai")
+@require_perm("manage_ai")
 def provider_create(request):
     from apps.tenancy.scoping import resolve_target_org
     if request.method == "POST":
@@ -168,7 +168,7 @@ def provider_create(request):
 
 
 @login_required
-@require_perm("view_ai")
+@require_perm("manage_ai")
 def provider_edit(request, pk):
     p = get_object_or_404(scoped(AIProvider, request), pk=pk)
     if request.method == "POST":
@@ -214,7 +214,7 @@ def provider_edit(request, pk):
 
 
 @login_required
-@require_perm("view_ai")
+@require_perm("manage_ai")
 @require_POST
 def provider_delete(request, pk):
     p = get_object_or_404(scoped(AIProvider, request), pk=pk)
@@ -263,7 +263,7 @@ def _profile_context(request):
 
 
 @login_required
-@require_perm("view_ai")
+@require_perm("manage_ai")
 def profile_create(request):
     from apps.tenancy.scoping import resolve_target_org
     if request.method == "POST":
@@ -292,7 +292,7 @@ def profile_create(request):
 
 
 @login_required
-@require_perm("view_ai")
+@require_perm("manage_ai")
 def profile_edit(request, pk):
     prof = get_object_or_404(scoped(AIProfile, request), pk=pk)
     if request.method == "POST":
@@ -352,7 +352,7 @@ def profile_edit(request, pk):
 
 
 @login_required
-@require_perm("view_ai")
+@require_perm("manage_ai")
 @require_POST
 def profile_delete(request, pk):
     prof = get_object_or_404(scoped(AIProfile, request), pk=pk)
@@ -455,7 +455,7 @@ STANDARD_PROFILES = [
 
 
 @login_required
-@require_perm("view_ai")
+@require_perm("manage_ai")
 def profiles_wizard(request):
     if request.method == "POST":
         provider = get_object_or_404(
@@ -582,7 +582,7 @@ def _bindings_context(request):
 
 
 @login_required
-@require_perm("view_ai")
+@require_perm("manage_ai")
 def binding_create(request):
     if request.method == "POST":
         profile = get_object_or_404(
@@ -644,7 +644,7 @@ def binding_create(request):
 
 
 @login_required
-@require_perm("view_ai")
+@require_perm("manage_ai")
 @require_POST
 def binding_toggle(request, pk):
     b = get_object_or_404(scoped(AIProfileBinding, request), pk=pk)
@@ -654,7 +654,7 @@ def binding_toggle(request, pk):
 
 
 @login_required
-@require_perm("view_ai")
+@require_perm("manage_ai")
 @require_POST
 def binding_delete(request, pk):
     b = get_object_or_404(scoped(AIProfileBinding, request), pk=pk)

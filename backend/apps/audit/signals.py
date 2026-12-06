@@ -24,10 +24,8 @@ def _write(organization_id, user_id, action, object_type="", object_id="", paylo
 def _get_client_ip(request):
     if request is None:
         return ""
-    xff = request.META.get("HTTP_X_FORWARDED_FOR", "")
-    if xff:
-        return xff.split(",")[0].strip()
-    return request.META.get("REMOTE_ADDR", "")
+    from siem_core.net import client_ip
+    return client_ip(request)
 
 
 def _write_auth_event(request, outcome, username, user_id=None, org_id=None):

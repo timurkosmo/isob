@@ -29,13 +29,26 @@ def admin_home(request):
     return redirect("admin_panel:system")
 
 
-@login_required
-@require_perm("manage_org")
-def audit_log(request):
-    qs = AuditEntry.objects.all()
-    if not request.user.is_platform_staff and request.organization:
-        qs = qs.filter(organization_id=request.organization.id)
+RANGE_HOURS = {"1h": 1, "24h": 24, "7d": 24 * 7, "30d": 24 * 30}
 
+
+def _audit_scope(request):
+    """Какие записи аудита пользователь вообще может видеть.
+
+    Выбрана организация - только её записи. В сводном режиме
+    платформенный сотрудник видит всё, включая неудачные входы,
+    у которых организации нет. Остальные - только свои организации.
+    """
+    qs = AuditEntry.objects.all()
+    if request.organization and not request.all_orgs:
+        return qs.filter(organization_id=request.organization.id)
+    if request.user.is_platform_staff:
+        return qs
+    return qs.filter(organization_id__in=[o.id for o in request.available_organizations])
+
+
+def _audit_filtered(request):
+    qs = _audit_scope(request)
     f = {
         "action":      request.GET.get("action", ""),
         "object_type": request.GET.getlist("object_type"),
@@ -46,26 +59,26 @@ def audit_log(request):
         qs = qs.filter(action__icontains=f["action"])
     if f["object_type"]:
         qs = qs.filter(object_type__in=f["object_type"])
-    if f["user"]:
-        try:
-            qs = qs.filter(user_id=int(f["user"]))
-        except ValueError:
-            pass
-    hours = {"1h": 1, "24h": 24, "7d": 24 * 7, "30d": 24 * 30}.get(f["range"])
+    if f["user"].isdigit():
+        qs = qs.filter(user_id=int(f["user"]))
+    hours = RANGE_HOURS.get(f["range"])
     if hours:
         qs = qs.filter(created_at__gte=timezone.now() - timedelta(hours=hours))
+    return qs.order_by("-created_at"), f
 
-    page_obj = paginate(request, qs.order_by("-created_at"), per_page=50)
 
-    object_types = (AuditEntry.objects.exclude(object_type="")
+@login_required
+@require_perm("manage_org")
+def audit_log(request):
+    qs, f = _audit_filtered(request)
+    page_obj = paginate(request, qs, per_page=50)
+    object_types = (_audit_scope(request).exclude(object_type="").order_by()
                     .values_list("object_type", flat=True).distinct()[:50])
-    object_type_options = [(t, t) for t in sorted(object_types)]
-
     return render(request, "admin_panel/audit.html", {
-        "page_obj":           page_obj,
-        "entries":            page_obj.object_list,
-        "filters":            f,
-        "object_type_options": object_type_options,
+        "page_obj":            page_obj,
+        "entries":             page_obj.object_list,
+        "filters":             f,
+        "object_type_options": [(t, t) for t in sorted(object_types)],
     })
 
 
@@ -406,35 +419,13 @@ from siem_core.exports import dispatch_export
 @login_required
 @require_perm("manage_org")
 def audit_export(request):
-    qs = AuditEntry.objects.all()
-    if not request.user.is_platform_staff and request.organization:
-        qs = qs.filter(organization_id=request.organization.id)
-
-    action = request.GET.get("action", "")
-    object_type = request.GET.getlist("object_type")
-    user_id = request.GET.get("user", "")
-    range_filter = request.GET.get("range", "")
-
-    if action:
-        qs = qs.filter(action__icontains=action)
-    if object_type:
-        qs = qs.filter(object_type__in=object_type)
-    if user_id:
-        try:
-            qs = qs.filter(user_id=int(user_id))
-        except ValueError:
-            pass
-    hours = {"1h": 1, "24h": 24, "7d": 168, "30d": 720}.get(range_filter)
-    if hours:
-        qs = qs.filter(created_at__gte=timezone.now() - timedelta(hours=hours))
-
-    qs = qs.order_by("-created_at")[:50000]
-
+    qs, _ = _audit_filtered(request)
+    qs = qs[:50000]
     headers = ["Время", "Организация", "Пользователь",
                "Действие", "Тип объекта", "ID объекта", "Детали"]
 
     def rows():
-        for e in qs.iterator():
+        for e in qs.iterator(chunk_size=500):
             yield [
                 e.created_at.strftime("%d.%m.%Y %H:%M:%S"),
                 e.organization_id or "",

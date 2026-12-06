@@ -8,6 +8,8 @@
 """
 import csv
 import io
+
+from siem_core.exports import SafeWriter, safe_cell
 from datetime import timedelta
 from django.utils import timezone
 
@@ -21,7 +23,7 @@ def generate(report):
 def _csv_writer():
     buf = io.StringIO()
     buf.write("\ufeff")  # BOM для Excel
-    return buf, csv.writer(buf, delimiter=";")
+    return buf, SafeWriter(csv.writer(buf, delimiter=";"))
 
 
 def _incidents(report):
@@ -148,10 +150,10 @@ def _incidents_xlsx(report):
     if report.period_to:   qs = qs.filter(created_at__lte=report.period_to)
     for row_i, i in enumerate(qs.order_by("-created_at"), 2):
         ws.cell(row=row_i, column=1, value=i.number)
-        ws.cell(row=row_i, column=2, value=i.title)
+        ws.cell(row=row_i, column=2, value=safe_cell(i.title))
         ws.cell(row=row_i, column=3, value=i.get_status_display())
         ws.cell(row=row_i, column=4, value=i.get_priority_display())
-        ws.cell(row=row_i, column=5, value=i.category)
+        ws.cell(row=row_i, column=5, value=safe_cell(i.category))
         ws.cell(row=row_i, column=6, value=i.created_at.strftime("%d.%m.%Y %H:%M"))
         ws.cell(row=row_i, column=7, value=i.closed_at.strftime("%d.%m.%Y %H:%M") if i.closed_at else "")
     for col_letter in "ABCDEFG":

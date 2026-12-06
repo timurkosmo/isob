@@ -39,10 +39,10 @@ ROLE_PERMISSIONS = {
                    "view_ai", "manage_ai"},
     Role.ADMIN:   {"manage_members", "manage_rules", "manage_sources",
                    "manage_assets", "manage_lists", "handle_incidents",
-                   "close_incidents", "export", "view_ai"},
+                   "close_incidents", "export", "view_ai", "manage_ai"},
     Role.ANALYST: {"handle_incidents", "close_incidents", "manage_rules",
                    "manage_lists", "export", "view_ai"},
-    Role.VIEWER:  {"view_ai"},
+    Role.VIEWER:  {"view_ai", "export"},
 }
 
 
