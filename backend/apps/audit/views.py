@@ -397,19 +397,15 @@ def licenses(request):
 
 
 
-import csv
-from django.http import StreamingHttpResponse
 
 
-class _Echo:
-    """Псевдо-файл для потокового CSV."""
-    def write(self, value):
-        return value
+
+from siem_core.exports import dispatch_export
 
 
 @login_required
 @require_perm("manage_org")
-def audit_export_csv(request):
+def audit_export(request):
     qs = AuditEntry.objects.all()
     if not request.user.is_platform_staff and request.organization:
         qs = qs.filter(organization_id=request.organization.id)
@@ -434,15 +430,12 @@ def audit_export_csv(request):
 
     qs = qs.order_by("-created_at")[:50000]
 
-    writer = csv.writer(_Echo(), delimiter=";")
+    headers = ["Время", "Организация", "Пользователь",
+               "Действие", "Тип объекта", "ID объекта", "Детали"]
 
     def rows():
-        yield "\ufeff"
-        yield writer.writerow(["Время", "Организация", "Пользователь",
-                                "Действие", "Тип объекта", "ID объекта",
-                                "Детали"])
         for e in qs.iterator():
-            yield writer.writerow([
+            yield [
                 e.created_at.strftime("%d.%m.%Y %H:%M:%S"),
                 e.organization_id or "",
                 e.user_id or "",
@@ -450,9 +443,6 @@ def audit_export_csv(request):
                 e.object_type,
                 e.object_id,
                 str(e.payload)[:500],
-            ])
+            ]
 
-    response = StreamingHttpResponse(rows(), content_type="text/csv; charset=utf-8")
-    response["Content-Disposition"] = (
-        f"attachment; filename=audit_{timezone.now():%Y%m%d_%H%M}.csv")
-    return response
+    return dispatch_export(request, "audit", "Аудит", headers, rows())

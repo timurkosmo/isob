@@ -110,3 +110,59 @@ HANDLERS = {
     "asset":     _asset,
     "ai":        _ai,
 }
+
+
+
+# ========== XLSX ==========
+
+def _xlsx_writer():
+    from openpyxl import Workbook
+    from openpyxl.styles import Font, PatternFill, Alignment
+    wb = Workbook()
+    ws = wb.active
+    header_font = Font(bold=True, color="FFFFFF")
+    header_fill = PatternFill("solid", fgColor="1E293B")
+    return wb, ws, header_font, header_fill, Alignment(horizontal="left")
+
+
+def _xlsx_save(wb, filename):
+    import io
+    buf = io.BytesIO()
+    wb.save(buf)
+    return filename, buf.getvalue()
+
+
+def _incidents_xlsx(report):
+    from apps.incidents.models import Incident
+    wb, ws, hf, fill, align = _xlsx_writer()
+    ws.title = "Инциденты"
+    headers = ["Номер", "Название", "Статус", "Приоритет",
+               "Категория", "Создан", "Закрыт"]
+    for i, h in enumerate(headers, 1):
+        c = ws.cell(row=1, column=i, value=h)
+        c.font = hf; c.fill = fill; c.alignment = align
+    qs = Incident.objects.for_org(report.organization)
+    if report.period_from: qs = qs.filter(created_at__gte=report.period_from)
+    if report.period_to:   qs = qs.filter(created_at__lte=report.period_to)
+    for row_i, i in enumerate(qs.order_by("-created_at"), 2):
+        ws.cell(row=row_i, column=1, value=i.number)
+        ws.cell(row=row_i, column=2, value=i.title)
+        ws.cell(row=row_i, column=3, value=i.get_status_display())
+        ws.cell(row=row_i, column=4, value=i.get_priority_display())
+        ws.cell(row=row_i, column=5, value=i.category)
+        ws.cell(row=row_i, column=6, value=i.created_at.strftime("%d.%m.%Y %H:%M"))
+        ws.cell(row=row_i, column=7, value=i.closed_at.strftime("%d.%m.%Y %H:%M") if i.closed_at else "")
+    for col_letter in "ABCDEFG":
+        ws.column_dimensions[col_letter].width = 22
+    return _xlsx_save(wb, f"incidents_{report.id}.xlsx")
+
+
+def generate_xlsx(report):
+    handler = HANDLERS_XLSX.get(report.template, _not_implemented)
+    return handler(report)
+
+
+HANDLERS_XLSX = {
+    "incidents": _incidents_xlsx,
+    # Остальные шаблоны пока отдадим в CSV-формате через base-генератор
+}
