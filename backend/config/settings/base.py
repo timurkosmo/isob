@@ -187,3 +187,19 @@ LOGGING = {
 SESSION_COOKIE_AGE = 2 * 60 * 60  # 7200 секунд
 SESSION_SAVE_EVERY_REQUEST = True  # обновляем срок жизни при каждом запросе
 SESSION_EXPIRE_AT_BROWSER_CLOSE = False  # можно поменять на True если нужно
+
+
+# ---- Кэш (Valkey) ----
+REDIS_URL = os.environ.get("REDIS_URL", "redis://valkey:6379/0")
+CACHES = {
+    "default": {
+        "BACKEND": "django.core.cache.backends.redis.RedisCache",
+        # база 1, чтобы не пересекаться со счётчиками коррелятора в базе 0
+        "LOCATION": REDIS_URL.rsplit("/", 1)[0] + "/1",
+        "TIMEOUT": 300,
+    }
+}
+
+# Отдельный ключ шифрования API-ключей провайдеров ИИ.
+# Если не задан, используется производный от SECRET_KEY (как раньше).
+AI_ENCRYPTION_KEY = os.environ.get("AI_ENCRYPTION_KEY", "")

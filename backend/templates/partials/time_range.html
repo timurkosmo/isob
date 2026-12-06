@@ -11,7 +11,7 @@
 {% load siem_filters %}
 
 <div x-data='timeRangePicker({
-       preset:    "{{ filters.range|default:"24h"|escapejs }}",
+       preset:    "{{ filters.range|default:"7d"|escapejs }}",
        fromMs:    {{ filters.from_ms|default:"null" }},
        toMs:      {{ filters.to_ms|default:"null" }},
        refresh:   {{ filters.refresh|default:"0" }}
@@ -134,7 +134,7 @@
 <script>
 function timeRangePicker(initial) {
   return {
-    preset: initial.preset || "24h",
+    preset: initial.preset || "7d",
     presets: [
       { value: "15m", label: "15м", minutes: 15 },
       { value: "1h",  label: "1ч",  minutes: 60 },
@@ -170,14 +170,14 @@ function timeRangePicker(initial) {
         // Валидный custom-диапазон из URL
         this.recomputeWindow();
       } else {
-        this.applyPreset(this.preset || "24h");
+        this.applyPreset(this.preset || "7d");
       }
       this.setupRefresh();
     },
 
     applyPreset(preset) {
       const now = Date.now();
-      const p = this.presets.find(x => x.value === preset) || this.presets[3];
+      const p = this.presets.find(x => x.value === preset) || this.presets[4];
       const span = p.minutes * 60_000;
       this.toMs = now;
       this.fromMs = now - span;
@@ -198,7 +198,7 @@ function timeRangePicker(initial) {
     },
 
     resetToPreset() {
-      const target = (this.preset !== "custom") ? this.preset : "24h";
+      const target = (this.preset !== "custom") ? this.preset : "7d";
       this.preset = target;
       this.applyPreset(target);
       this.submit();

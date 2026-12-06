@@ -22,7 +22,7 @@ RANGE_MINUTES = {
     "30d": 43200,
 }
 
-DEFAULT_RANGE = "24h"
+DEFAULT_RANGE = "7d"
 
 
 def parse(request, default=DEFAULT_RANGE):

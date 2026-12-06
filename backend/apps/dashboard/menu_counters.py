@@ -2,100 +2,96 @@
 # Разработано в ООО "ВИС центр" (https://vis.center) - ИТ-интегратор.
 # Все права защищены.
 
-"""Счётчики для бокового меню.
+"""Счётчики бокового меню и колокольчик в шапке.
 
-Считаем «горячие» метрики: открытые инциденты без ответственного, оповещения
-за 24 часа высокой/критичной важности, проблемные источники, ошибки ИИ.
+Считаются на каждой странице, поэтому кэшируются в Valkey на 30 секунд.
+Если Valkey недоступен, считаем напрямую, а не роняем страницу.
 """
+import logging
 from datetime import timedelta
+
+from django.core.cache import cache
 from django.utils import timezone
+
+log = logging.getLogger("siem")
+
+ATTENTION_DAYS = 7          # окно для «требуют внимания»
+CACHE_TTL = 30
+EMPTY = {"alerts_high": 0, "incidents_open": 0,
+         "integrations_problem": 0, "ai_fail": 0}
+
+
+def _org_ids(request):
+    if not request.user.is_authenticated:
+        return []
+    if request.all_orgs:
+        return sorted(o.id for o in request.available_organizations)
+    if request.organization:
+        return [request.organization.id]
+    return []
+
+
+def attention_alerts(org_ids):
+    """Необработанные критичные и высокие оповещения за ATTENTION_DAYS."""
+    from apps.alerts.models import Alert
+    since = timezone.now() - timedelta(days=ATTENTION_DAYS)
+    return Alert.objects.filter(
+        organization_id__in=org_ids,
+        severity__in=["critical", "high"],
+        status__in=["new", "in_progress"],
+        created_at__gte=since)
+
+
+def _compute(org_ids):
+    from apps.incidents.models import Incident
+    from apps.integrations.models import Integration
+    from apps.ai.models import AIJob
+    return {
+        "alerts_high": attention_alerts(org_ids).count(),
+        "incidents_open": Incident.objects.filter(organization_id__in=org_ids)
+                                  .exclude(status__in=["closed", "false"]).count(),
+        "integrations_problem": Integration.objects.filter(organization_id__in=org_ids)
+                                           .exclude(state="ok").count(),
+        "ai_fail": AIJob.objects.filter(
+            organization_id__in=org_ids, status="fail",
+            created_at__gte=timezone.now() - timedelta(hours=24)).count(),
+    }
+
+
+def get_counters(org_ids):
+    if not org_ids:
+        return dict(EMPTY)
+    key = "menu:v1:" + ",".join(map(str, org_ids))
+    try:
+        val = cache.get(key)
+    except Exception:
+        val = None
+    if val is not None:
+        return val
+    try:
+        val = _compute(org_ids)
+    except Exception:
+        log.exception("menu counters failed")
+        return dict(EMPTY)
+    try:
+        cache.set(key, val, CACHE_TTL)
+    except Exception:
+        pass
+    return val
 
 
 def menu_counters(request):
-    """Возвращает словарь счётчиков для sidebar."""
-    if not request.user.is_authenticated:
-        return {"menu_counters": {}}
-
-    # Определяем набор org_id, по которым считать
-    if request.all_orgs:
-        org_ids = [o.id for o in request.available_organizations]
-    elif request.organization:
-        org_ids = [request.organization.id]
-    else:
-        return {"menu_counters": {}}
-
-    if not org_ids:
-        return {"menu_counters": {}}
-
-    counters = {}
-
-    try:
-        from apps.alerts.models import Alert
-        last24 = timezone.now() - timedelta(hours=24)
-        counters["alerts_high"] = Alert.objects.filter(
-            organization_id__in=org_ids,
-            severity__in=["critical", "high"],
-            status__in=["new", "in_progress"],
-            created_at__gte=last24,
-        ).count()
-    except Exception:
-        counters["alerts_high"] = 0
-
-    try:
-        from apps.incidents.models import Incident
-        counters["incidents_open"] = Incident.objects.filter(
-            organization_id__in=org_ids,
-        ).exclude(status__in=["closed", "false"]).count()
-    except Exception:
-        counters["incidents_open"] = 0
-
-    try:
-        from apps.integrations.models import Integration
-        counters["integrations_problem"] = Integration.objects.filter(
-            organization_id__in=org_ids,
-        ).exclude(state="ok").count()
-    except Exception:
-        counters["integrations_problem"] = 0
-
-    try:
-        from apps.ai.models import AIJob
-        last24 = timezone.now() - timedelta(hours=24)
-        counters["ai_fail"] = AIJob.objects.filter(
-            organization_id__in=org_ids,
-            status="fail",
-            created_at__gte=last24,
-        ).count()
-    except Exception:
-        counters["ai_fail"] = 0
-
-    return {"menu_counters": counters}
-
+    return {"menu_counters": get_counters(_org_ids(request))}
 
 
 def topbar_alerts(request):
-    """Контекст-процессор. Последние критичные и высокие оповещения за 24ч."""
-    if not request.user.is_authenticated:
-        return {"topbar_alerts": []}
-
+    org_ids = _org_ids(request)
+    if not org_ids:
+        return {"topbar_alerts": [], "topbar_alerts_total": 0}
     try:
-        from apps.alerts.models import Alert
-        if request.all_orgs:
-            org_ids = [o.id for o in request.available_organizations]
-        elif request.organization:
-            org_ids = [request.organization.id]
-        else:
-            return {"topbar_alerts": []}
-        if not org_ids:
-            return {"topbar_alerts": []}
-
-        last24 = timezone.now() - timedelta(hours=24)
-        qs = (Alert.objects.filter(
-                    organization_id__in=org_ids,
-                    severity__in=["critical", "high"],
-                    status__in=["new", "in_progress"],
-                    created_at__gte=last24)
-                 .select_related("rule")
-                 .order_by("-created_at")[:5])
-        return {"topbar_alerts": list(qs)}
+        items = list(attention_alerts(org_ids).select_related("rule")
+                     .order_by("-created_at")[:5])
     except Exception:
-        return {"topbar_alerts": []}
+        items = []
+    return {"topbar_alerts": items,
+            "topbar_alerts_total": get_counters(org_ids)["alerts_high"]}
