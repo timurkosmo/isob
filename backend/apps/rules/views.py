@@ -22,18 +22,50 @@ def _parse_list(s):
 def _rules_filtered(request):
     """Общий фильтр списка и выгрузки. Источник правила определяем по префиксу slug."""
     from django.db.models import Q
+    qs = scoped(Rule, request).select_related("organization")
+    f = {
+        "q":            request.GET.get("q", ""),
+        "severity":     request.GET.getlist("severity"),
+        "state":        request.GET.getlist("state"),
+        "kind":         request.GET.getlist("kind"),
+        "source":       request.GET.getlist("source"),
+        "organization": request.GET.getlist("organization"),
+    }
+    if f["q"]:        qs = qs.filter(name__icontains=f["q"])
+    if f["severity"]: qs = qs.filter(severity__in=f["severity"])
+    if f["state"]:    qs = qs.filter(state__in=f["state"])
+    if f["kind"]:     qs = qs.filter(kind__in=f["kind"])
+    if f["source"]:
+        src = {"manual": ~Q(slug__startswith="sigma-") & ~Q(slug__startswith="modsec-"),
+               "sigma":  Q(slug__startswith="sigma-"),
+               "modsec": Q(slug__startswith="modsec-")}
+        cond = Q(pk__in=[])
+        for s in f["source"]:
+            if s in src:
+                cond |= src[s]
+        qs = qs.filter(cond)
+    if f["organization"]:
+        qs = qs.filter(organization_id__in=f["organization"])
+    return qs, f
+
+
+SOURCE_OPTIONS = [("manual", "Созданные вручную"),
+                  ("sigma",  "Импорт SigmaHQ"),
+                  ("modsec", "Импорт ModSecurity CRS")]
+
+
+@login_required
+def rule_list(request):
     qs, f = _rules_filtered(request)
     page_obj = paginate(request, qs.order_by("name"), per_page=50)
     return render(request, "rules/list.html", {
-        "page_obj":  page_obj,
-        "rules":     page_obj.object_list,
-        "filters":   f,
-        "severities": Rule.Severity.choices,
-        "states":     Rule.State.choices,
-        "kinds":      Rule.Kind.choices,
-        "source_options": [("manual","Созданные вручную"),
-                            ("sigma","Импорт SigmaHQ"),
-                            ("modsec","Импорт ModSecurity CRS")],
+        "page_obj":       page_obj,
+        "rules":          page_obj.object_list,
+        "filters":        f,
+        "severities":     Rule.Severity.choices,
+        "states":         Rule.State.choices,
+        "kinds":          Rule.Kind.choices,
+        "source_options": SOURCE_OPTIONS,
     })
 
 
