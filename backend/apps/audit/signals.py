@@ -7,7 +7,11 @@ from django.contrib.auth.signals import (user_logged_in, user_logged_out,
 from django.dispatch import receiver
 from django.utils import timezone
 
+import logging
+
 from .models import AuditEntry
+
+log = logging.getLogger("siem")
 
 
 def _write(organization_id, user_id, action, object_type="", object_id="", payload=None):
@@ -28,42 +32,46 @@ def _get_client_ip(request):
     return client_ip(request)
 
 
+def _auth_source(org):
+    from apps.sources.models import Source
+    from apps.sources.builtin import ensure_builtin_sources
+    src = Source.objects.filter(organization=org, kind="auth_service",
+                                is_builtin=True).first()
+    return src or ensure_builtin_sources(org)["auth_service"]
+
+
 def _write_auth_event(request, outcome, username, user_id=None, org_id=None):
-    """Пишет событие аутентификации в raw_events для коррелятора."""
+    """Событие аутентификации в общий поток events.raw.
+
+    Идёт через Kafka, как события от агентов, поэтому его видит коррелятор
+    и правила подбора пароля работают и для входа в саму ИСОБ.
+    Если Kafka недоступна, producer сам запишет событие в БД.
+    Неудачный вход без организации относим к первой активной организации.
+    """
     try:
-        from apps.events.store import EventStore
         from apps.accounts.models import Organization
+        from apps.ingest.producer import produce_events
 
-        # Без организации — пишем в первую активную (или пропускаем)
-        if org_id is None:
-            org = Organization.objects.filter(is_active=True).order_by("id").first()
-            if not org:
-                return
-            org_id = org.id
-
-        ip = _get_client_ip(request)
-        ua = request.META.get("HTTP_USER_AGENT", "") if request else ""
-
+        org = Organization.objects.filter(id=org_id).first() if org_id else None
+        org = org or Organization.objects.filter(is_active=True).order_by("id").first()
+        if not org:
+            return
         event = {
-            "organization_id": org_id,
+            "organization_id": org.id,
             "asset_id": None,
-            "source_id": 0,  # нет источника — это внутреннее событие
+            "source_id": _auth_source(org).id,
+            "source_kind": "auth_service",
             "@timestamp": timezone.now().isoformat(),
-            "event": {
-                "kind": "event",
-                "category": "authentication",
-                "action": "login",
-                "outcome": outcome,  # success | failure
-                "dataset": "isob.auth",
-            },
-            "source": {"ip": ip or "0.0.0.0"},
+            "event": {"kind": "event", "category": "authentication",
+                      "action": "login", "outcome": outcome, "dataset": "isob.auth"},
+            "source": {"ip": _get_client_ip(request) or "0.0.0.0"},
             "user": {"name": username or "", "id": str(user_id) if user_id else ""},
-            "user_agent": {"original": ua},
+            "user_agent": {"original": request.META.get("HTTP_USER_AGENT", "") if request else ""},
         }
-        EventStore().write_batch([event])
+        produce_events("events.raw", [event])
     except Exception:
-        # Нельзя ломать логин из-за ошибки записи события
-        pass
+        # ошибка записи события не должна ломать вход
+        log.exception("auth event failed")
 
 
 @receiver(user_logged_in)
