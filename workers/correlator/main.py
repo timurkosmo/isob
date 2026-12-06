@@ -60,6 +60,7 @@ def connect_redis():
 def load_rules(conn):
     """Возвращает dict org_id → [ParsedRule]"""
     out = {}
+    skipped = 0
     with conn.cursor() as cur:
         cur.execute("""
             SELECT id, organization_id, name, severity, sigma_yaml
@@ -69,30 +70,25 @@ def load_rules(conn):
         for rule_id, org_id, name, severity, yaml_text in cur.fetchall():
             parsed = parse_sigma(rule_id, name, severity, yaml_text)
             if parsed is None:
+                skipped += 1
                 continue
             out.setdefault(org_id, []).append(parsed)
     total = sum(len(v) for v in out.values())
-    log.info("loaded %d rules for %d orgs", total, len(out))
+    log.info("loaded %d rules for %d orgs, skipped %d (unsupported syntax)",\n             total, len(out), skipped)
     return out
 
 
 # ---------- применение правила ----------
 
 def _check_bool(rule, event):
-    """Простое булево правило. Возвращает True, если условие выполнено."""
-    selector_matches = {s.name: s.matches(event) for s in rule.selectors}
-    if not rule.condition:
-        # по умолчанию — есть селектор 'selection', условия нет
-        sel = rule.selector_by_name("selection")
-        return sel.matches(event) if sel else False
-    return rule.condition.evaluate(selector_matches)
+    """Булево правило: селекторы вычисляются лениво, по мере обхода условия."""
+    return rule.matches_where(event)
 
 
 def _check_threshold(rule, event, r):
     """Threshold-правило: увеличить счётчик, проверить порог."""
     cond: ThresholdCondition = rule.condition
-    sel = rule.selector_by_name(cond.selector_name)
-    if sel is None or not sel.matches(event):
+    if not rule.matches_where(event):
         return False, {}
 
     group_key_val = ""

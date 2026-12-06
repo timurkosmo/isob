@@ -5,226 +5,357 @@
 """Упрощённый парсер и исполнитель Sigma-правил.
 
 Поддерживает:
-  - Селекторы с модификаторами: contains, startswith, endswith, re, all
-  - Логику condition: простое имя селектора, 'and'/'or'/'not', скобки
-  - Пороги: 'selection | count() by source.ip > N' с timeframe NNm/NNh
-  - Специальные детекции: hour: [...]
+  - селектор-словарь (условия через AND) и список словарей (через OR);
+  - модификаторы contains, startswith, endswith, re, all, cased;
+  - wildcard * и ? в значениях, null как «поле отсутствует»;
+  - condition: and, or, not, скобки, "1 of sel_*", "all of them";
+  - пороги: "selection | count() by source.ip > N", count(поле),
+    count_distinct(поле);
+  - поле hour для ограничения по часам суток (UTC);
+  - имена полей SigmaHQ для веб-логов переводятся в ECS (FIELD_MAP).
 
-Не поддерживает полную спецификацию SigmaHQ — достаточно для демо-правил.
+Условие разбирается в дерево один раз при загрузке правила и затем
+вычисляется обходом дерева. eval не используется.
+Правило с неподдерживаемым синтаксисом не загружается (UnsupportedRule).
 """
-import re
+import fnmatch
 import logging
+import re
 from dataclasses import dataclass, field
-from typing import Any, Callable
+from datetime import datetime
+from typing import Any
 
 log = logging.getLogger("correlator.sigma")
 
 TIMEFRAME_RE = re.compile(r"^(\d+)([smhd])$")
 
-# ---------- извлечение значения по пути ----------
+# Поля SigmaHQ (категории webserver, proxy) -> поля ECS наших событий
+FIELD_MAP = {
+    "c-ip": "source.ip",
+    "src_ip": "source.ip",
+    "dst_ip": "destination.ip",
+    "cs-method": "http.request.method",
+    "sc-status": "http.response.status_code",
+    "cs-uri-stem": "url.path",
+    "c-uri-stem": "url.path",
+    "cs-uri-query": "url.query",
+    "c-uri-query": "url.query",
+    "cs-uri": "url.full",
+    "c-uri": "url.full",
+    "c-useragent": "user_agent.original",
+    "cs-user-agent": "user_agent.original",
+    "cs-referrer": "http.request.referrer",
+    "cs-host": "url.domain",
+    "cs-bytes": "http.request.bytes",
+    "sc-bytes": "http.response.bytes",
+    "cs-username": "user.name",
+}
+
+SUPPORTED_MODIFIERS = {"contains", "startswith", "endswith", "re", "all", "cased"}
+
+
+class UnsupportedRule(ValueError):
+    """Правило использует синтаксис, который коррелятор не исполняет."""
+
+
+# ---------- доступ к полям события ----------
 
 def get_field(event: dict, path: str) -> Any:
-    """ 'http.response.status_code' → event['http']['response']['status_code'] """
+    """'http.response.status_code' -> event['http']['response']['status_code'].
+    Если вложенного пути нет, пробуем плоский ключ 'url.path'."""
     cur = event
     for part in path.split("."):
         if not isinstance(cur, dict):
-            return None
+            cur = None
+            break
         cur = cur.get(part)
         if cur is None:
-            return None
+            break
+    if cur is None and isinstance(event, dict) and path in event:
+        return event[path]
     return cur
 
 
-# ---------- матчеры значений ----------
-
-def _as_list(v):
-    if v is None: return []
-    return v if isinstance(v, (list, tuple)) else [v]
-
-
-def _match_one(actual, expected, mod: str) -> bool:
-    """Проверяет одно значение против ожидаемого с учётом модификатора."""
-    if actual is None:
-        return False
-    a_str = str(actual)
-    e_str = str(expected)
-
-    if mod == "equals":
-        return a_str == e_str or actual == expected
-    if mod == "contains":
-        return e_str.lower() in a_str.lower()
-    if mod == "startswith":
-        return a_str.lower().startswith(e_str.lower())
-    if mod == "endswith":
-        return a_str.lower().endswith(e_str.lower())
-    if mod == "re":
-        try:
-            return bool(re.search(e_str, a_str, re.IGNORECASE))
-        except re.error:
-            return False
-    return False
+def _event_hour(event):
+    ts = event.get("@timestamp")
+    if not ts:
+        return None
+    try:
+        return datetime.fromisoformat(str(ts).replace("Z", "+00:00")).hour
+    except ValueError:
+        return None
 
 
-def _match_field(event, field_spec: str, expected) -> bool:
-    """field_spec — 'url.path' или 'url.path|contains' или 'url.path|contains|all'
-    expected — значение, список значений, или список (для all)."""
-    parts = field_spec.split("|")
-    field_path = parts[0]
-    modifiers = parts[1:]
+# ---------- значения -> регулярные выражения ----------
 
-    mod = "equals"
-    all_mode = False
-    for m in modifiers:
-        if m == "all":
-            all_mode = True
+def _wildcard_to_regex(value: str) -> str:
+    """Sigma: * - любая строка, ? - один символ, \\* и \\? - буквально."""
+    out, i = [], 0
+    while i < len(value):
+        ch = value[i]
+        if ch == "\\" and i + 1 < len(value) and value[i + 1] in "*?\\":
+            out.append(re.escape(value[i + 1]))
+            i += 2
+            continue
+        if ch == "*":
+            out.append(".*")
+        elif ch == "?":
+            out.append(".")
         else:
-            mod = m
+            out.append(re.escape(ch))
+        i += 1
+    return "".join(out)
 
-    actual = get_field(event, field_path)
-    expected_list = _as_list(expected)
 
-    if all_mode:
-        # все значения должны совпасть
-        return all(_match_one(actual, exp, mod) for exp in expected_list)
-    else:
-        # любое
-        return any(_match_one(actual, exp, mod) for exp in expected_list)
+def _compile_value(value, mode, cased):
+    if isinstance(value, (dict, list)):
+        raise UnsupportedRule("вложенные значения не поддерживаются")
+    flags = 0 if cased else re.IGNORECASE
+    if mode == "re":
+        try:
+            return re.compile(str(value), flags)
+        except re.error as ex:
+            raise UnsupportedRule(f"регулярное выражение не компилируется: {ex}")
+    pat = _wildcard_to_regex(str(value))
+    if mode == "equals":
+        pat = r"\A" + pat + r"\Z"
+    elif mode == "startswith":
+        pat = r"\A" + pat
+    elif mode == "endswith":
+        pat = pat + r"\Z"
+    return re.compile(pat, flags | re.DOTALL)
+
+
+# ---------- проверка одного поля ----------
+
+@dataclass
+class Matcher:
+    path: str
+    patterns: list
+    expect_null: bool = False
+    all_mode: bool = False
+    hours: frozenset = None
+
+    def match(self, event: dict) -> bool:
+        if self.hours is not None:
+            h = _event_hour(event)
+            return h is not None and h in self.hours
+
+        actual = get_field(event, self.path)
+        if actual is None:
+            return self.expect_null
+        if actual == "" and self.expect_null:
+            return True
+        if not self.patterns:
+            return False
+
+        texts = [str(v) for v in (actual if isinstance(actual, list) else [actual])]
+
+        def hit(rx):
+            return any(rx.search(t) for t in texts)
+
+        if self.all_mode:
+            return all(hit(rx) for rx in self.patterns)
+        return any(hit(rx) for rx in self.patterns)
+
+
+def _build_matcher(field_spec: str, expected) -> Matcher:
+    name, *mods = str(field_spec).split("|")
+    bad = [m for m in mods if m not in SUPPORTED_MODIFIERS]
+    if bad:
+        raise UnsupportedRule(f"модификатор {'|'.join(bad)} в поле {name}")
+
+    path = FIELD_MAP.get(name, name)
+    values = expected if isinstance(expected, list) else [expected]
+
+    if path == "hour":
+        try:
+            return Matcher(path=path, patterns=[],
+                           hours=frozenset(int(v) for v in values))
+        except (TypeError, ValueError):
+            raise UnsupportedRule("hour: ожидаются числа")
+
+    mode = next((m for m in mods if m in ("contains", "startswith", "endswith", "re")),
+                "equals")
+    return Matcher(
+        path=path,
+        patterns=[_compile_value(v, mode, "cased" in mods) for v in values if v is not None],
+        expect_null=any(v is None for v in values),
+        all_mode="all" in mods,
+    )
 
 
 # ---------- селектор ----------
 
 @dataclass
 class Selector:
-    """Один именованный блок селекции (selection, filter1 и т.д.).
-    
-    Содержит набор условий `field_spec → expected`.
-    Все условия внутри селектора объединяются через AND.
-    """
+    """Именованный блок detection. branches - ветки через OR,
+    внутри ветки условия через AND."""
     name: str
-    conditions: list  # list of (field_spec, expected)
+    branches: list
 
     def matches(self, event: dict) -> bool:
-        for field_spec, expected in self.conditions:
-            # Специальный случай — поле 'hour' проверяется против локального часа
-            if field_spec.split("|")[0] == "hour":
-                hour = _extract_hour(event)
-                if hour is None:
-                    return False
-                if hour not in _as_list(expected):
-                    return False
-                continue
-            if not _match_field(event, field_spec, expected):
-                return False
-        return True
+        return any(all(m.match(event) for m in br) for br in self.branches)
 
 
-def _extract_hour(event):
-    ts = event.get("@timestamp")
-    if not ts:
-        return None
-    try:
-        from datetime import datetime
-        return datetime.fromisoformat(ts.replace("Z", "+00:00")).hour
-    except Exception:
-        return None
+def _build_selector(name: str, body) -> Selector:
+    if isinstance(body, dict):
+        items = [body]
+    elif isinstance(body, list) and body and all(isinstance(x, dict) for x in body):
+        items = body
+    elif isinstance(body, (list, str)):
+        raise UnsupportedRule(f"селектор {name}: поиск по ключевым словам не поддерживается")
+    else:
+        raise UnsupportedRule(f"селектор {name}: неизвестный формат")
+    if any(not item for item in items):
+        raise UnsupportedRule(f"селектор {name}: пустой блок")
+    return Selector(name=name,
+                    branches=[[_build_matcher(k, v) for k, v in item.items()]
+                              for item in items])
 
 
-# ---------- условие (condition) ----------
+# ---------- условие: разбор в дерево ----------
 
-COND_COUNT_RE = re.compile(
-    r"^\s*(\w+)\s*\|\s*count\(\)\s*(?:by\s+([\w\.]+))?\s*(>|>=|<|<=|==)\s*(\d+)\s*$"
-)
-COND_COUNT_DISTINCT_RE = re.compile(
-    r"^\s*(\w+)\s*\|\s*count_distinct\(([\w\.]+)\)\s*(?:by\s+([\w\.]+))?\s*(>|>=|<|<=|==)\s*(\d+)\s*$"
-)
+_TOKEN_RE = re.compile(r"\(|\)|[^\s()]+")
+
+
+class _Parser:
+    """Рекурсивный спуск. Приоритет: or < and < not.
+
+    expr   := term ('or' term)*
+    term   := factor ('and' factor)*
+    factor := 'not' factor | '(' expr ')' | ('1'|'any'|'all') 'of' шаблон | имя
+    """
+
+    def __init__(self, text, names):
+        self.tokens = _TOKEN_RE.findall(text)
+        self.pos = 0
+        self.names = names
+
+    def peek(self):
+        return self.tokens[self.pos] if self.pos < len(self.tokens) else None
+
+    def take(self):
+        tok = self.peek()
+        if tok is None:
+            raise UnsupportedRule("условие оборвано")
+        self.pos += 1
+        return tok
+
+    def parse(self):
+        node = self.expr()
+        if self.peek() is not None:
+            raise UnsupportedRule(f"лишний токен в условии: {self.peek()}")
+        return node
+
+    def expr(self):
+        items = [self.term()]
+        while (self.peek() or "").lower() == "or":
+            self.take()
+            items.append(self.term())
+        return items[0] if len(items) == 1 else ("or", items)
+
+    def term(self):
+        items = [self.factor()]
+        while (self.peek() or "").lower() == "and":
+            self.take()
+            items.append(self.factor())
+        return items[0] if len(items) == 1 else ("and", items)
+
+    def factor(self):
+        tok = self.take()
+        low = tok.lower()
+        if low == "not":
+            return ("not", self.factor())
+        if tok == "(":
+            node = self.expr()
+            if self.take() != ")":
+                raise UnsupportedRule("нет закрывающей скобки")
+            return node
+        if low in ("1", "any", "all") and (self.peek() or "").lower() == "of":
+            self.take()
+            pattern = self.take()
+            if pattern.lower() == "them":
+                pattern = "*"
+            if not any(fnmatch.fnmatchcase(n, pattern) for n in self.names):
+                raise UnsupportedRule(f"нет селекторов под шаблон {pattern}")
+            return ("of", "all" if low == "all" else "any", pattern)
+        if low in ("and", "or", ")"):
+            raise UnsupportedRule(f"неожиданный токен: {tok}")
+        if tok not in self.names:
+            raise UnsupportedRule(f"в условии неизвестный селектор: {tok}")
+        return ("sel", tok)
+
+
+def _evaluate(node, is_match, names) -> bool:
+    kind = node[0]
+    if kind == "sel":
+        return is_match(node[1])
+    if kind == "not":
+        return not _evaluate(node[1], is_match, names)
+    if kind == "and":
+        return all(_evaluate(x, is_match, names) for x in node[1])
+    if kind == "or":
+        return any(_evaluate(x, is_match, names) for x in node[1])
+    if kind == "of":
+        matched = [n for n in names if fnmatch.fnmatchcase(n, node[2])]
+        check = all if node[1] == "all" else any
+        return check(is_match(n) for n in matched)
+    raise ValueError(f"неизвестный узел {kind}")
+
+
+@dataclass
+class BoolCondition:
+    tree: tuple
+    names: list
+
+    def evaluate(self, selector_matches: dict) -> bool:
+        return _evaluate(self.tree, lambda n: bool(selector_matches.get(n)), self.names)
 
 
 @dataclass
 class ThresholdCondition:
     """selection | count() by source.ip > 20"""
-    selector_name: str
-    agg: str          # "count" | "count_distinct"
+    where: BoolCondition
+    agg: str          # count | count_distinct
     agg_field: str    # для count_distinct
-    group_by: str     # поле группировки (может быть "")
+    group_by: str     # поле группировки, может быть ""
     op: str           # > >= < <= ==
     threshold: int
 
 
-@dataclass
-class BoolCondition:
-    """Простое булево выражение над именами селекторов.
-    
-    Представляется как список токенов для вычисления:
-    [('sel', 'selection'), ('op', 'and'), ('op', 'not'), ('sel', 'filter1')]
-    """
-    tokens: list
-
-    def evaluate(self, selector_matches: dict) -> bool:
-        # Преобразуем в Python-выражение: имя селектора → "True"/"False"
-        expr_parts = []
-        for kind, val in self.tokens:
-            if kind == "sel":
-                expr_parts.append("True" if selector_matches.get(val) else "False")
-            elif kind == "op":
-                mapping = {"and": "and", "or": "or", "not": "not"}
-                expr_parts.append(mapping.get(val, val))
-            elif kind == "paren":
-                expr_parts.append(val)
-        try:
-            return bool(eval(" ".join(expr_parts)))
-        except Exception:
-            return False
+AGG_RE = re.compile(
+    r"^(?P<fn>count|count_distinct)\(\s*(?P<field>[\w.\-]*)\s*\)\s*"
+    r"(?:by\s+(?P<group>[\w.\-]+)\s*)?"
+    r"(?P<op>>=|<=|==|>|<)\s*(?P<n>\d+)$")
 
 
-def _parse_condition(cond_str: str):
-    """Разбирает строку condition. Возвращает ThresholdCondition или BoolCondition."""
-    cond_str = cond_str.strip()
+def _parse_condition(text: str, names: list):
+    if "|" not in text:
+        return BoolCondition(_Parser(text, names).parse(), names)
 
-    m = COND_COUNT_DISTINCT_RE.match(cond_str)
-    if m:
-        return ThresholdCondition(
-            selector_name=m.group(1), agg="count_distinct",
-            agg_field=m.group(2), group_by=m.group(3) or "",
-            op=m.group(4), threshold=int(m.group(5)))
-
-    m = COND_COUNT_RE.match(cond_str)
-    if m:
-        return ThresholdCondition(
-            selector_name=m.group(1), agg="count", agg_field="",
-            group_by=m.group(2) or "", op=m.group(3),
-            threshold=int(m.group(4)))
-
-    # Булево выражение
-    tokens = []
-    word_re = re.compile(r"\w+")
-    i = 0
-    while i < len(cond_str):
-        c = cond_str[i]
-        if c.isspace():
-            i += 1; continue
-        if c in "()":
-            tokens.append(("paren", c)); i += 1; continue
-        m = word_re.match(cond_str, i)
-        if m:
-            w = m.group(0).lower()
-            if w in ("and", "or", "not"):
-                tokens.append(("op", w))
-            else:
-                tokens.append(("sel", w))
-            i = m.end()
-        else:
-            i += 1
-    return BoolCondition(tokens=tokens)
+    where_text, agg_text = text.split("|", 1)
+    m = AGG_RE.match(agg_text.strip())
+    if not m:
+        raise UnsupportedRule(f"агрегация не поддерживается: {agg_text.strip()}")
+    agg_field = FIELD_MAP.get(m["field"], m["field"])
+    # count(поле) в Sigma означает число различных значений поля
+    agg = "count_distinct" if (m["fn"] == "count_distinct" or agg_field) else "count"
+    if agg == "count_distinct" and not agg_field:
+        raise UnsupportedRule("count_distinct без поля")
+    group = FIELD_MAP.get(m["group"], m["group"]) if m["group"] else ""
+    return ThresholdCondition(
+        where=BoolCondition(_Parser(where_text, names).parse(), names),
+        agg=agg, agg_field=agg_field, group_by=group,
+        op=m["op"], threshold=int(m["n"]))
 
 
 def _parse_timeframe(tf: str) -> int:
-    """'5m' → 300 секунд"""
-    if not tf: return 0
-    m = TIMEFRAME_RE.match(tf.strip())
-    if not m: return 0
-    n = int(m.group(1))
-    unit = m.group(2)
-    return n * {"s":1, "m":60, "h":3600, "d":86400}[unit]
+    """'5m' -> 300 секунд"""
+    m = TIMEFRAME_RE.match(tf.strip()) if tf else None
+    if not m:
+        return 0
+    return int(m.group(1)) * {"s": 1, "m": 60, "h": 3600, "d": 86400}[m.group(2)]
 
 
 # ---------- правило ----------
@@ -235,53 +366,65 @@ class ParsedRule:
     name: str
     severity: str
     selectors: list = field(default_factory=list)
-    condition: object = None
+    condition: Any = None
     timeframe_sec: int = 0
+
+    def __post_init__(self):
+        self._by_name = {s.name: s for s in self.selectors}
 
     @property
     def is_threshold(self):
         return isinstance(self.condition, ThresholdCondition)
 
     def selector_by_name(self, name):
-        for s in self.selectors:
-            if s.name == name:
-                return s
-        return None
+        return self._by_name.get(name)
+
+    def matches_where(self, event: dict) -> bool:
+        """Булева часть условия. Селекторы вычисляются лениво и не более раза."""
+        cond = self.condition.where if self.is_threshold else self.condition
+        cache = {}
+
+        def is_match(n):
+            if n not in cache:
+                cache[n] = self._by_name[n].matches(event)
+            return cache[n]
+
+        return _evaluate(cond.tree, is_match, cond.names)
 
 
 def parse_sigma(rule_id: int, name: str, severity: str, yaml_text: str):
-    """Парсит YAML-правило. Возвращает ParsedRule или None при ошибке."""
+    """Возвращает ParsedRule или None, если правило не может исполняться."""
     import yaml
     try:
         data = yaml.safe_load(yaml_text)
-    except Exception as ex:
-        log.warning("rule %s: invalid YAML: %s", rule_id, ex)
+    except yaml.YAMLError as ex:
+        log.warning("rule %s: невалидный YAML: %s", rule_id, ex)
+        return None
+    if not isinstance(data, dict) or not isinstance(data.get("detection"), dict):
+        log.warning("rule %s: нет блока detection", rule_id)
         return None
 
-    if not isinstance(data, dict):
+    detection = dict(data["detection"])
+    timeframe = _parse_timeframe(str(detection.pop("timeframe", "") or ""))
+    cond_text = detection.pop("condition", "")
+    if isinstance(cond_text, list):
+        cond_text = " or ".join(f"({c})" for c in cond_text)
+    cond_text = str(cond_text or "").strip()
+
+    try:
+        selectors = [_build_selector(str(k), v) for k, v in detection.items()]
+        if not selectors:
+            raise UnsupportedRule("нет селекторов")
+        names = [s.name for s in selectors]
+        if not cond_text:
+            if len(names) != 1:
+                raise UnsupportedRule("нет condition, а селекторов несколько")
+            cond_text = names[0]
+        condition = _parse_condition(cond_text, names)
+    except UnsupportedRule as ex:
+        log.warning("rule %s (%s) пропущено: %s", rule_id, name, ex)
         return None
 
-    detection = data.get("detection") or {}
-    if not isinstance(detection, dict):
-        return None
-
-    timeframe_sec = _parse_timeframe(str(detection.pop("timeframe", "") or ""))
-    cond_str = detection.pop("condition", "")
-
-    selectors = []
-    for sel_name, sel_body in detection.items():
-        if not isinstance(sel_body, dict):
-            continue
-        # Пропустим служебные ключи, но обычно всё в dict
-        conditions = []
-        for field_spec, expected in sel_body.items():
-            conditions.append((field_spec, expected))
-        selectors.append(Selector(name=sel_name, conditions=conditions))
-
-    cond = _parse_condition(cond_str) if cond_str else None
-
-    return ParsedRule(
-        rule_id=rule_id, name=name, severity=severity,
-        selectors=selectors, condition=cond,
-        timeframe_sec=timeframe_sec,
-    )
+    return ParsedRule(rule_id=rule_id, name=name, severity=severity,
+                      selectors=selectors, condition=condition,
+                      timeframe_sec=timeframe)
