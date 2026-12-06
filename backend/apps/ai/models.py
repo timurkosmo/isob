@@ -12,7 +12,7 @@
                    к конкретному источнику, или как дефолт организации.
   - AIJob        — выполненное/выполняемое задание ИИ.
 """
-from cryptography.fernet import Fernet, InvalidToken
+from cryptography.fernet import Fernet, InvalidToken, MultiFernet
 from django.conf import settings
 from django.db import models
 import base64
@@ -21,10 +21,16 @@ import hashlib
 from apps.tenancy.models import TenantModel
 
 
+def _derive(secret: str) -> Fernet:
+    return Fernet(base64.urlsafe_b64encode(hashlib.sha256(secret.encode()).digest()))
+
+
 def _fernet():
-    """Fernet-ключ производим из DJANGO_SECRET_KEY детерминированно."""
-    raw = hashlib.sha256(settings.SECRET_KEY.encode()).digest()
-    return Fernet(base64.urlsafe_b64encode(raw))
+    """Шифруем ключом AI_ENCRYPTION_KEY. Расшифровывать умеем и старым,
+    производным от SECRET_KEY, чтобы не потерять ранее сохранённые ключи."""
+    legacy = _derive(settings.SECRET_KEY)
+    key = getattr(settings, "AI_ENCRYPTION_KEY", "")
+    return MultiFernet([_derive(key), legacy]) if key else legacy
 
 
 class AIProvider(TenantModel):

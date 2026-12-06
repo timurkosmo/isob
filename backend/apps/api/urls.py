@@ -1,3 +1,4 @@
+import logging
 import socket
 import time
 
@@ -6,6 +7,15 @@ from django.conf import settings
 from rest_framework.permissions import AllowAny
 from rest_framework.response import Response
 from rest_framework.views import APIView
+
+
+log = logging.getLogger("siem")
+
+
+def _fail(component, ex):
+    """Наружу только факт отказа, подробности в лог сервера."""
+    log.warning("health: %s недоступен: %s", component, ex)
+    return {"ok": False}
 
 
 class Health(APIView):
@@ -35,7 +45,7 @@ class HealthDeep(APIView):
                 "latency_ms": int((time.monotonic() - t0) * 1000),
             }
         except Exception as ex:
-            checks["postgres"] = {"ok": False, "error": str(ex)[:200]}
+            checks["postgres"] = _fail("postgres", ex)
             overall_ok = False
 
         # Valkey - не критичен для /health, но проверим
@@ -52,7 +62,7 @@ class HealthDeep(APIView):
                 "latency_ms": int((time.monotonic() - t0) * 1000),
             }
         except Exception as ex:
-            checks["valkey"] = {"ok": False, "error": str(ex)[:200]}
+            checks["valkey"] = _fail("valkey", ex)
 
         # Kafka
         try:
@@ -63,7 +73,7 @@ class HealthDeep(APIView):
                     "latency_ms": int((time.monotonic() - t0) * 1000),
                 }
         except Exception as ex:
-            checks["kafka"] = {"ok": False, "error": str(ex)[:200]}
+            checks["kafka"] = _fail("kafka", ex)
 
         status = 200 if overall_ok else 503
         return Response({"status": "ok" if overall_ok else "degraded",
