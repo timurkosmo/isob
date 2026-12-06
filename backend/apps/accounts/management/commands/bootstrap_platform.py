@@ -22,6 +22,8 @@ class Command(BaseCommand):
     def handle(self, *args, **o):
         org, _ = Organization.objects.get_or_create(
             slug=o["org_slug"], defaults={"name": o["org_name"]})
+        from apps.sources.builtin import ensure_builtin_sources
+        ensure_builtin_sources(org)
         password = o["admin_password"]
         if not password:
             password = getpass.getpass("Пароль администратора: ")

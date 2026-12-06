@@ -209,6 +209,8 @@ def org_create(request):
             messages.error(request, f"Организация со slug '{slug}' уже существует")
         else:
             org = Organization.objects.create(name=name, slug=slug)
+            from apps.sources.builtin import ensure_builtin_sources
+            ensure_builtin_sources(org)
             Membership.objects.get_or_create(
                 user=request.user, organization=org,
                 defaults={"role": Role.OWNER})

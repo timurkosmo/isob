@@ -60,15 +60,17 @@ def _detection(report):
 
 
 def _sources(report):
-    from apps.sources.models import Source
+    from apps.integrations.models import Integration
     buf, w = _csv_writer()
-    w.writerow(["Источник", "Актив", "Тип", "Состояние", "EPS",
-                "Ошибки разбора", "Последнее событие"])
-    for s in Source.objects.for_org(report.organization).select_related("asset"):
-        w.writerow([s.name, s.asset.name if s.asset else "",
-                    s.get_kind_display(), s.get_state_display(),
-                    s.eps, s.parse_error_rate,
-                    s.last_event_at.strftime("%d.%m.%Y %H:%M") if s.last_event_at else ""])
+    w.writerow(["Интеграция", "Источник", "Актив", "Транспорт", "Состояние",
+                "EPS", "Ошибки разбора", "Последнее событие"])
+    qs = (Integration.objects.for_org(report.organization)
+          .select_related("source", "asset").order_by("name"))
+    for i in qs:
+        w.writerow([i.name, i.source.name, i.asset.name,
+                    i.get_transport_display(), i.get_state_display(),
+                    i.eps, i.parse_error_rate,
+                    i.last_event_at.strftime("%d.%m.%Y %H:%M") if i.last_event_at else ""])
     return f"sources_{report.id}.csv", buf.getvalue().encode("utf-8")
 
 

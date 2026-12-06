@@ -529,11 +529,8 @@ def incident_create_from_alert(request, alert_pk):
         request.session["all_orgs"] = False
         request.organization = alert.organization
 
-    # Генерируем номер
-    today = timezone.now()
-    count = Incident.objects.for_org(alert.organization).filter(
-        created_at__year=today.year).count() + 1
-    number = f"INC-{today:%Y}-{count:04d}"
+    from .numbering import next_number
+    number = next_number(alert.organization)
 
     priority = _priority_from_severity(alert.severity)
     title_default = (f"Оповещение: {alert.rule.name}"
