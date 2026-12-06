@@ -56,3 +56,4 @@ node_modules/
 /backend/logs/
 *.sql
 siem_*.md
+/docs/
