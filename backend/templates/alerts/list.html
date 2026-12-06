@@ -1,4 +1,4 @@
-{% extends "base.html" %}{% load siem_nav %}{% load siem_filters %}{% load siem_sort %}
+{% extends "base.html" %}{% load siem_badges %}{% load siem_nav %}{% load siem_filters %}{% load siem_sort %}
 {% block title %}Оповещения{% endblock %}
 {% block content %}
 <div class="flex items-center gap-2 mb-2">
@@ -57,10 +57,7 @@
           <td class="px-3 py-2">{{ g.last|date:"d.m H:i" }}<div class="text-xs text-slate-400">с {{ g.first|date:"d.m H:i" }}</div></td>
           {% if request.all_orgs %}<td class="text-slate-500">{{ g.organization__name }}</td>{% endif %}
           <td>
-            {% if g.severity == 'critical' %}<span class="px-2 py-0.5 rounded bg-red-100 text-red-800 text-xs">Критично</span>
-            {% elif g.severity == 'high' %}<span class="px-2 py-0.5 rounded bg-orange-100 text-orange-800 text-xs">Высоко</span>
-            {% elif g.severity == 'medium' %}<span class="px-2 py-0.5 rounded bg-amber-100 text-amber-800 text-xs">Средне</span>
-            {% else %}<span class="px-2 py-0.5 rounded bg-slate-100 text-slate-600 text-xs">Низко</span>{% endif %}
+            {% severity_badge g.severity %}
           </td>
           <td>{{ g.rule__name|default:"—" }}</td>
           <td>{{ g.asset__name|default:"—" }}</td>
@@ -82,10 +79,7 @@
         </td>
         {% if request.all_orgs %}<td class="text-slate-500">{{ a.organization.name }}</td>{% endif %}
         <td>
-          {% if a.severity == 'critical' %}<span class="px-2 py-0.5 rounded bg-red-100 text-red-800 text-xs">Критично</span>
-          {% elif a.severity == 'high' %}<span class="px-2 py-0.5 rounded bg-orange-100 text-orange-800 text-xs">Высоко</span>
-          {% elif a.severity == 'medium' %}<span class="px-2 py-0.5 rounded bg-amber-100 text-amber-800 text-xs">Средне</span>
-          {% else %}<span class="px-2 py-0.5 rounded bg-slate-100 text-slate-600 text-xs">Низко</span>{% endif %}
+          {% severity_badge a.severity %}
         </td>
         <td>{% if a.rule %}<a href="{% url 'rules:detail' a.rule.pk %}" class="text-blue-700 hover:underline">{{ a.rule.name }}</a>{% else %}—{% endif %}</td>
         <td>{{ a.asset.name|default:"—" }}</td>

@@ -11,8 +11,6 @@ from apps.sources.models import Source
 
 
 
-import secrets
-
 def _gen_token():
     return secrets.token_urlsafe(32)
 
@@ -47,11 +45,6 @@ class Integration(TenantModel):
     class Meta:
         unique_together = [("organization", "name")]
         ordering = ["name"]
-
-    def save(self, *args, **kwargs):
-        if not self.token:
-            self.token = secrets.token_urlsafe(32)
-        super().save(*args, **kwargs)
 
     def __str__(self):
         return self.name

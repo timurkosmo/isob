@@ -32,6 +32,12 @@ services:
   correlator:
     volumes: [ "./workers/correlator:/app" ]
 
+  notifier:
+    environment:
+      DJANGO_SETTINGS_MODULE: config.settings.dev
+    volumes:
+      - ./backend:/app
+
   nginx:
     # в dev обычно ходят на 8000 напрямую, nginx не обязателен.
     # Если VPN у вас пускает только на 443, оставьте nginx включённым,

@@ -35,7 +35,6 @@ class Rule(TenantModel):
     state = models.CharField(max_length=10, choices=State.choices, default=State.DRAFT)
     sigma_yaml = models.TextField(blank=True)
     version = models.PositiveIntegerField(default=1)
-    false_positive_rate = models.FloatField(default=0)
 
     class Meta:
         unique_together = [("organization", "slug")]

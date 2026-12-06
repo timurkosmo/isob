@@ -23,6 +23,29 @@ from siem_core.time_range import parse as parse_time_range
 from .models import Incident, TimelineEntry
 
 
+def _incidents_filtered(request, base=None):
+    """Общий фильтр списка и выгрузки инцидентов."""
+    qs = base if base is not None else scoped(Incident, request)
+    qs = qs.select_related("organization", "assignee").prefetch_related("assets")
+    f = {
+        "q":            request.GET.get("q", ""),
+        "status":       request.GET.getlist("status"),
+        "priority":     request.GET.getlist("priority"),
+        "unassigned":   request.GET.get("unassigned", ""),
+        "organization": request.GET.getlist("organization"),
+    }
+    if f["status"]:       qs = qs.filter(status__in=f["status"])
+    if f["priority"]:     qs = qs.filter(priority__in=f["priority"])
+    if f["q"]:            qs = qs.filter(title__icontains=f["q"])
+    if f["unassigned"] == "1":
+        qs = qs.filter(assignee__isnull=True)
+    if f["organization"]: qs = qs.filter(organization_id__in=f["organization"])
+    tr = parse_time_range(request)
+    qs = qs.filter(created_at__gte=tr["since"], created_at__lte=tr["until"])
+    f.update(range=tr["range"], from_ms=tr["from_ms"], to_ms=tr["to_ms"], refresh=tr["refresh"])
+    return qs, f
+
+
 # ---------- список ----------
 
 @login_required
@@ -45,29 +68,7 @@ def incidents_list(request):
                                      closed_at__gte=timezone.now() - timedelta(days=7)).count(),
     }
 
-    qs = (all_qs.select_related("organization", "assignee")
-                .prefetch_related("assets"))
-    f = {
-        "q":          request.GET.get("q", ""),
-        "status":     request.GET.getlist("status"),
-        "priority":   request.GET.getlist("priority"),
-        "unassigned": request.GET.get("unassigned", ""),
-        "organization": request.GET.getlist("organization"),
-    }
-    if f["status"]:   qs = qs.filter(status__in=f["status"])
-    if f["priority"]: qs = qs.filter(priority__in=f["priority"])
-    if f["q"]:        qs = qs.filter(title__icontains=f["q"])
-    if f["unassigned"] == "1":
-        qs = qs.filter(assignee__isnull=True)
-    if f["organization"]:
-        qs = qs.filter(organization_id__in=f["organization"])
-
-    tr = parse_time_range(request)
-    qs = qs.filter(created_at__gte=tr["since"], created_at__lte=tr["until"])
-    f["range"]   = tr["range"]
-    f["from_ms"] = tr["from_ms"]
-    f["to_ms"]   = tr["to_ms"]
-    f["refresh"] = tr["refresh"]
+    qs, f = _incidents_filtered(request, all_qs)
 
     sort = request.GET.get("sort", "-created_at")
     allowed_sort = {"created_at","-created_at","priority","-priority",
@@ -658,19 +659,7 @@ from siem_core.exports import dispatch_export
 
 @login_required
 def incidents_export(request):
-    qs = (scoped(Incident, request)
-          .select_related("organization", "assignee")
-          .prefetch_related("assets"))
-
-    q = request.GET.get("q", "")
-    status = request.GET.getlist("status")
-    priority = request.GET.getlist("priority")
-    if q: qs = qs.filter(title__icontains=q)
-    if status:   qs = qs.filter(status__in=status)
-    if priority: qs = qs.filter(priority__in=priority)
-
-    tr = parse_time_range(request)
-    qs = qs.filter(created_at__gte=tr["since"], created_at__lte=tr["until"])
+    qs, _ = _incidents_filtered(request)
     qs = qs.order_by("-created_at")[:50000]
 
     headers = ["Номер", "Название", "Статус", "Приоритет",

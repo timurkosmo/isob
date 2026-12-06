@@ -117,6 +117,13 @@ services:
     environment: *default-env
     depends_on: [kafka, valkey, web]
 
+  notifier:
+    restart: unless-stopped
+    build: { context: ./backend }
+    command: python manage.py notify_worker
+    environment: *default-env
+    depends_on: [kafka, postgres]
+
   nginx:
     image: nginx:1.27-alpine
     profiles: ["nginx"]

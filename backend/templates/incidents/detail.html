@@ -1,4 +1,4 @@
-{% extends "base.html" %}{% load siem_nav %}
+{% extends "base.html" %}{% load siem_badges %}{% load siem_nav %}
 {% block title %}{{ incident.number }} — {{ incident.title }}{% endblock %}
 {% block content %}
 {% has_perm "handle_incidents" as can_handle %}
@@ -47,9 +47,6 @@
   </div>
 </div>
 
-{% if messages %}{% for m in messages %}
-  <div class="mb-3 p-2 rounded {% if m.tags == 'error' %}bg-red-50 text-red-800{% else %}bg-green-50 text-green-800{% endif %} text-sm">{{ m }}</div>
-{% endfor %}{% endif %}
 
 <div class="grid grid-cols-3 gap-4">
   <div class="col-span-2 space-y-4">
@@ -78,10 +75,7 @@
             </td>
             <td>{{ a.rule.name|default:"—" }}</td>
             <td>
-              {% if a.severity == 'critical' %}<span class="px-1.5 py-0.5 rounded bg-red-100 text-red-800 text-xs">Крит.</span>
-              {% elif a.severity == 'high' %}<span class="px-1.5 py-0.5 rounded bg-orange-100 text-orange-800 text-xs">Высок.</span>
-              {% elif a.severity == 'medium' %}<span class="px-1.5 py-0.5 rounded bg-amber-100 text-amber-800 text-xs">Средн.</span>
-              {% else %}<span class="px-1.5 py-0.5 rounded bg-slate-100 text-slate-600 text-xs">Низк.</span>{% endif %}
+              {% severity_badge a.severity short=True %}
             </td>
             <td class="font-mono text-xs">{{ a.subject_ip|default:a.subject_user|default:"—" }}</td>
             <td class="text-right">

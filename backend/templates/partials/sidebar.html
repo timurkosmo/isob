@@ -1,185 +1,19 @@
-{% load siem_nav %}
+{% load siem_nav %}{% sidebar_menu as items %}
 <nav class="py-3 text-sm">
   <ul class="space-y-0.5">
-
-    {% nav_url 'dashboard' as url %}
-    {% nav_active 'dashboard' as active %}
+    {% for it in items %}
     <li>
-      <a href="{{ url }}" title="Дашборд"
-         class="flex items-center gap-3 px-4 py-2 text-slate-700 hover:bg-slate-100 {% if active %}bg-slate-100 font-medium{% endif %}">
-        <span class="shrink-0">{% include "partials/icons.html" with name="dashboard" %}</span>
-        <span x-show="!sidebarCollapsed" x-cloak class="truncate flex-1">Дашборд</span>
-      </a>
-    </li>
-
-    {% nav_url 'events:list' as url %}
-    {% nav_active 'events:list' as active %}
-    <li>
-      <a href="{{ url }}" title="События"
-         class="flex items-center gap-3 px-4 py-2 text-slate-700 hover:bg-slate-100 {% if active %}bg-slate-100 font-medium{% endif %}">
-        <span class="shrink-0">{% include "partials/icons.html" with name="events" %}</span>
-        <span x-show="!sidebarCollapsed" x-cloak class="truncate flex-1">События</span>
-      </a>
-    </li>
-
-    {% nav_url 'alerts:list' as url %}
-    {% nav_active 'alerts:list' as active %}
-    <li>
-      <a href="{{ url }}" title="Оповещения"
-         class="flex items-center gap-3 px-4 py-2 text-slate-700 hover:bg-slate-100 {% if active %}bg-slate-100 font-medium{% endif %}">
-        <span class="shrink-0">{% include "partials/icons.html" with name="alerts" %}</span>
-        <span x-show="!sidebarCollapsed" x-cloak class="truncate flex-1">Оповещения</span>
-        {% if menu_counters.alerts_high %}
-          <span x-show="!sidebarCollapsed" x-cloak
-                class="shrink-0 px-1.5 py-0.5 rounded-full bg-red-100 text-red-700 text-[10px] font-semibold"
-                title="Необработанных критичных и высоких за 7 дней">{{ menu_counters.alerts_high }}</span>
+      <a href="{{ it.url }}" title="{{ it.label }}"
+         class="flex items-center gap-3 px-4 py-2 text-slate-700 hover:bg-slate-100 {% if it.active %}bg-slate-100 font-medium{% endif %}">
+        <span class="shrink-0">{% include "partials/icons.html" with name=it.icon %}</span>
+        <span x-show="!sidebarCollapsed" x-cloak class="truncate flex-1">{{ it.label }}</span>
+        {% if it.count %}
+          <span x-show="!sidebarCollapsed" x-cloak title="{{ it.count_title }}"
+                class="shrink-0 px-1.5 py-0.5 rounded-full {{ it.count_cls }} text-[10px] font-semibold">{{ it.count }}</span>
         {% endif %}
       </a>
     </li>
-
-    {% nav_url 'incidents:list' as url %}
-    {% nav_active 'incidents:list' as active %}
-    <li>
-      <a href="{{ url }}" title="Инциденты"
-         class="flex items-center gap-3 px-4 py-2 text-slate-700 hover:bg-slate-100 {% if active %}bg-slate-100 font-medium{% endif %}">
-        <span class="shrink-0">{% include "partials/icons.html" with name="incidents" %}</span>
-        <span x-show="!sidebarCollapsed" x-cloak class="truncate flex-1">Инциденты</span>
-        {% if menu_counters.incidents_open %}
-          <span x-show="!sidebarCollapsed" x-cloak
-                class="shrink-0 px-1.5 py-0.5 rounded-full bg-blue-100 text-blue-700 text-[10px] font-semibold"
-                title="Открытых инцидентов">{{ menu_counters.incidents_open }}</span>
-        {% endif %}
-      </a>
-    </li>
-
-    {% has_perm "view_ai" as can %}
-    {% if can %}
-      {% nav_url 'ai:list' as url %}
-      {% nav_active 'ai:list' as active %}
-      <li>
-        <a href="{{ url }}" title="ИИ-аналитика"
-           class="flex items-center gap-3 px-4 py-2 text-slate-700 hover:bg-slate-100 {% if active %}bg-slate-100 font-medium{% endif %}">
-          <span class="shrink-0">{% include "partials/icons.html" with name="ai" %}</span>
-          <span x-show="!sidebarCollapsed" x-cloak class="truncate flex-1">ИИ-аналитика</span>
-          {% if menu_counters.ai_fail %}
-            <span x-show="!sidebarCollapsed" x-cloak
-                  class="shrink-0 px-1.5 py-0.5 rounded-full bg-amber-100 text-amber-700 text-[10px] font-semibold"
-                  title="Ошибок за 24 часа">{{ menu_counters.ai_fail }}</span>
-          {% endif %}
-        </a>
-      </li>
-    {% endif %}
-
-    {% nav_url 'reports:list' as url %}
-    {% nav_active 'reports:list' as active %}
-    <li>
-      <a href="{{ url }}" title="Отчёты"
-         class="flex items-center gap-3 px-4 py-2 text-slate-700 hover:bg-slate-100 {% if active %}bg-slate-100 font-medium{% endif %}">
-        <span class="shrink-0">{% include "partials/icons.html" with name="reports" %}</span>
-        <span x-show="!sidebarCollapsed" x-cloak class="truncate flex-1">Отчёты</span>
-      </a>
-    </li>
-
-    {% nav_url 'assets:list' as url %}
-    {% nav_active 'assets:list' as active %}
-    <li>
-      <a href="{{ url }}" title="Активы"
-         class="flex items-center gap-3 px-4 py-2 text-slate-700 hover:bg-slate-100 {% if active %}bg-slate-100 font-medium{% endif %}">
-        <span class="shrink-0">{% include "partials/icons.html" with name="assets" %}</span>
-        <span x-show="!sidebarCollapsed" x-cloak class="truncate flex-1">Активы</span>
-      </a>
-    </li>
-
-    {% has_perm "manage_sources" as can %}
-    {% if can %}
-      {% nav_url 'sources:list' as url %}
-      {% nav_active 'sources:list' as active %}
-      <li>
-        <a href="{{ url }}" title="Источники"
-           class="flex items-center gap-3 px-4 py-2 text-slate-700 hover:bg-slate-100 {% if active %}bg-slate-100 font-medium{% endif %}">
-          <span class="shrink-0">{% include "partials/icons.html" with name="sources" %}</span>
-          <span x-show="!sidebarCollapsed" x-cloak class="truncate flex-1">Источники</span>
-        </a>
-      </li>
-      {% nav_url 'integrations:list' as url %}
-      {% nav_active 'integrations:list' as active %}
-      <li>
-        <a href="{{ url }}" title="Интеграции"
-           class="flex items-center gap-3 px-4 py-2 text-slate-700 hover:bg-slate-100 {% if active %}bg-slate-100 font-medium{% endif %}">
-          <span class="shrink-0">{% include "partials/icons.html" with name="integrations" %}</span>
-          <span x-show="!sidebarCollapsed" x-cloak class="truncate flex-1">Интеграции</span>
-          {% if menu_counters.integrations_problem %}
-            <span x-show="!sidebarCollapsed" x-cloak
-                  class="shrink-0 px-1.5 py-0.5 rounded-full bg-rose-100 text-rose-700 text-[10px] font-semibold"
-                  title="Проблемных интеграций">{{ menu_counters.integrations_problem }}</span>
-          {% endif %}
-        </a>
-      </li>
-    {% endif %}
-
-    {% has_perm "manage_rules" as can %}
-    {% if can %}
-      {% nav_url 'rules:list' as url %}
-      {% nav_active 'rules:list' as active %}
-      <li>
-        <a href="{{ url }}" title="Правила обнаружения"
-           class="flex items-center gap-3 px-4 py-2 text-slate-700 hover:bg-slate-100 {% if active %}bg-slate-100 font-medium{% endif %}">
-          <span class="shrink-0">{% include "partials/icons.html" with name="rules" %}</span>
-          <span x-show="!sidebarCollapsed" x-cloak class="truncate flex-1">Правила обнаружения</span>
-        </a>
-      </li>
-    {% endif %}
-
-    {% has_perm "manage_rules" as can %}
-    {% if can %}
-      {% nav_url 'signatures:feeds' as url %}
-      {% nav_active 'signatures:feeds' as active %}
-      <li>
-        <a href="{{ url }}" title="Базы сигнатур"
-           class="flex items-center gap-3 px-4 py-2 text-slate-700 hover:bg-slate-100 {% if active %}bg-slate-100 font-medium{% endif %}">
-          <span class="shrink-0">{% include "partials/icons.html" with name="signatures" %}</span>
-          <span x-show="!sidebarCollapsed" x-cloak class="truncate flex-1">Базы сигнатур</span>
-        </a>
-      </li>
-    {% endif %}
-
-    {% has_perm "manage_lists" as can %}
-    {% if can %}
-      {% nav_url 'lists:list' as url %}
-      {% nav_active 'lists:list' as active %}
-      <li>
-        <a href="{{ url }}" title="Табличные списки"
-           class="flex items-center gap-3 px-4 py-2 text-slate-700 hover:bg-slate-100 {% if active %}bg-slate-100 font-medium{% endif %}">
-          <span class="shrink-0">{% include "partials/icons.html" with name="lists" %}</span>
-          <span x-show="!sidebarCollapsed" x-cloak class="truncate flex-1">Табличные списки</span>
-        </a>
-      </li>
-    {% endif %}
-
-    {% if request.user.is_platform_staff %}
-      {% nav_url 'accounts:org_list' as url %}
-      {% nav_active 'accounts:org_list' as active %}
-      <li>
-        <a href="{{ url }}" title="Организации"
-           class="flex items-center gap-3 px-4 py-2 text-slate-700 hover:bg-slate-100 {% if active %}bg-slate-100 font-medium{% endif %}">
-          <span class="shrink-0">{% include "partials/icons.html" with name="orgs" %}</span>
-          <span x-show="!sidebarCollapsed" x-cloak class="truncate flex-1">Организации</span>
-        </a>
-      </li>
-    {% endif %}
-
-    {% has_perm "manage_org" as can %}
-    {% if can %}
-      {% nav_url 'admin_panel:home' as url %}
-      {% nav_active 'admin_panel:home' as active %}
-      <li>
-        <a href="{{ url }}" title="Администрирование"
-           class="flex items-center gap-3 px-4 py-2 text-slate-700 hover:bg-slate-100 {% if active %}bg-slate-100 font-medium{% endif %}">
-          <span class="shrink-0">{% include "partials/icons.html" with name="admin" %}</span>
-          <span x-show="!sidebarCollapsed" x-cloak class="truncate flex-1">Администрирование</span>
-        </a>
-      </li>
-    {% endif %}
+    {% endfor %}
   </ul>
 
   {% if current_membership %}

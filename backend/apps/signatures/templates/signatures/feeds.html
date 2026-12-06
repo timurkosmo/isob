@@ -7,9 +7,6 @@
      class="ml-auto text-sm text-blue-700 hover:underline">Журнал импортов →</a>
 </div>
 
-{% if messages %}{% for m in messages %}
-  <div class="mb-3 p-2 rounded {% if m.tags == 'error' %}bg-red-50 text-red-800{% else %}bg-green-50 text-green-800{% endif %} text-sm">{{ m }}</div>
-{% endfor %}{% endif %}
 
 <p class="text-sm text-slate-600 mb-4 max-w-4xl leading-relaxed">
   ИСОБ умеет подгружать правила обнаружения из открытых баз сигнатур атак.

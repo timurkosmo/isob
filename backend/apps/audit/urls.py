@@ -18,6 +18,4 @@ urlpatterns = [
     path("notifications/<int:pk>/toggle/",  views.notifications_toggle, name="notifications_toggle"),
     path("notifications/<int:pk>/delete/",  views.notifications_delete, name="notifications_delete"),
 
-    path("notifications/logs/",             views.notifications_logs,       name="notifications_logs"),
-    path("notifications/logs/<int:pk>/",    views.notifications_log_detail, name="notifications_log_detail"),
 ]

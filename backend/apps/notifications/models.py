@@ -14,10 +14,6 @@ class Channel(TenantModel):
     name = models.CharField(max_length=200)
     kind = models.CharField(max_length=30, choices=Kind.choices)
 
-    # Унифицированный блок настроек, конкретные поля — ниже.
-    # Также оставляем совместимость со старыми записями через `config`.
-    config = models.JSONField(default=dict, blank=True)
-
     # Email
     email_recipients = models.TextField(
         blank=True,
@@ -52,7 +48,6 @@ class Channel(TenantModel):
         return f"{self.name} ({self.get_kind_display()})"
 
 
-    import json as _json  # type: ignore
 
     @property
     def webhook_headers_json(self):

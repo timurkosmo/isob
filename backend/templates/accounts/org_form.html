@@ -2,9 +2,6 @@
 {% block title %}Новая организация{% endblock %}
 {% block content %}
 <h1 class="text-xl font-semibold mb-4">Новая организация</h1>
-{% if messages %}{% for m in messages %}
-  <div class="mb-3 p-2 rounded bg-red-50 text-red-800 text-sm">{{ m }}</div>
-{% endfor %}{% endif %}
 <form method="post" class="bg-white border border-slate-200 rounded p-4 max-w-xl space-y-3 text-sm">
   {% csrf_token %}
   <div>

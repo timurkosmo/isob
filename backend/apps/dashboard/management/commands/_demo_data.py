@@ -108,23 +108,6 @@ ASSETS = {
 SOURCE_TYPES = ["nginx_access", "nginx_error", "app_json",
                 "auth_service", "waf_modsecurity", "syslog"]
 
-RULES = [
-    ("web-bruteforce",         "Подбор пароля",                 "high",     ["T1110"], ["A07"]),
-    ("web-sqli",               "Признаки SQL-инъекции",         "critical", ["T1190"], ["A03"]),
-    ("web-xss",                "Признаки XSS",                  "high",     ["T1059"], ["A03"]),
-    ("web-scan-404",           "Сканирование путей",            "medium",   ["T1595"], []),
-    ("auth-impossible-travel", "Невозможные перемещения",       "high",     ["T1078"], ["A07"]),
-    ("admin-off-hours",        "Админ-вход вне рабочих часов",  "medium",   ["T1078"], ["A07"]),
-    ("waf-blocked-spike",      "Всплеск блокировок WAF",        "medium",   ["T1190"], ["A03"]),
-    ("app-5xx-spike",          "Всплеск 5xx",                   "medium",   [],        []),
-    ("ua-missing",             "Отсутствие User-Agent",         "low",      ["T1595"], []),
-    ("tor-exit-access",        "Доступ с TOR exit-нод",         "medium",   ["T1090"], []),
-    ("api-abuse",              "Аномальная частота API",        "medium",   ["T1499"], ["A04"]),
-    ("new-asset-observed",     "Обнаружен новый хост",          "low",      [],        []),
-    ("ldap-fail-burst",        "Серия ошибок LDAP",             "high",     ["T1110"], ["A07"]),
-    ("file-upload-exe",        "Загрузка исполняемого файла",   "high",     ["T1105"], ["A08"]),
-    ("sudo-fail",              "Серия ошибок sudo",             "medium",   ["T1548"], []),
-]
 
 INCIDENT_TITLES = [
     "Подбор пароля к admin-панели",

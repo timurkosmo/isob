@@ -6,9 +6,6 @@
   {% if provider %}Провайдер «{{ provider.name }}»{% else %}Новый провайдер{% endif %}
 </h1>
 
-{% if messages %}{% for m in messages %}
-  <div class="mb-3 p-2 rounded {% if m.tags == 'error' %}bg-red-50 text-red-800{% else %}bg-green-50 text-green-800{% endif %} text-sm">{{ m }}</div>
-{% endfor %}{% endif %}
 
 <form method="post" class="bg-white border border-slate-200 rounded p-4 max-w-3xl space-y-3 text-sm">
   {% csrf_token %}

@@ -17,7 +17,7 @@ from datetime import timedelta
 
 from apps.tenancy.permissions import require_perm
 from apps.tenancy.scoping import scoped
-from apps.notifications.models import Channel, NotificationLog
+from apps.notifications.models import Channel
 from apps.notifications.sender import send as notif_send
 from siem_core.pagination import paginate
 from .models import AuditEntry
@@ -323,50 +323,6 @@ def notifications_delete(request, pk):
     ch.delete()
     messages.success(request, "Канал удалён")
     return redirect("admin_panel:notifications")
-
-
-@login_required
-@require_perm("manage_org")
-def notifications_logs(request):
-    qs = scoped(NotificationLog, request).select_related("channel", "organization")
-    f = {
-        "q":           request.GET.get("q", ""),
-        "status":      request.GET.getlist("status"),
-        "channel":     request.GET.getlist("channel"),
-        "event_kind":  request.GET.getlist("event_kind"),
-        "range":       request.GET.get("range", ""),
-    }
-    if f["q"]:          qs = qs.filter(subject__icontains=f["q"])
-    if f["status"]:     qs = qs.filter(status__in=f["status"])
-    if f["channel"]:    qs = qs.filter(channel_id__in=f["channel"])
-    if f["event_kind"]: qs = qs.filter(event_kind__in=f["event_kind"])
-    hours = {"1h": 1, "24h": 24, "7d": 24*7, "30d": 24*30}.get(f["range"])
-    if hours:
-        qs = qs.filter(created_at__gte=timezone.now() - timedelta(hours=hours))
-
-    page_obj = paginate(request, qs.order_by("-created_at"), per_page=50)
-
-    channels = (Channel.objects.for_org(request.organization).order_by("name")
-                if not request.all_orgs and request.organization else [])
-    channel_options = [(str(c.id), c.name) for c in channels]
-    event_kinds = [("alert","Оповещение"), ("incident","Инцидент"),
-                   ("system","Система"), ("test","Тест")]
-
-    return render(request, "admin_panel/notifications_logs.html", {
-        "page_obj":           page_obj,
-        "logs":               page_obj.object_list,
-        "filters":            f,
-        "status_options":     NotificationLog.Status.choices,
-        "channel_options":    channel_options,
-        "event_kind_options": event_kinds,
-    })
-
-
-@login_required
-@require_perm("manage_org")
-def notifications_log_detail(request, pk):
-    log = get_object_or_404(scoped(NotificationLog, request), pk=pk)
-    return render(request, "admin_panel/notifications_log_detail.html", {"log": log})
 
 
 @login_required

@@ -16,28 +16,28 @@ from siem_core.time_range import parse as parse_time_range
 from .models import Alert
 
 
-@login_required
-def alert_list(request):
-    qs = (scoped(Alert, request)
-          .select_related("rule", "asset", "organization"))
+def _alerts_filtered(request):
+    """Общий фильтр списка и выгрузки: что видно на экране, то и выгружается."""
+    qs = scoped(Alert, request).select_related("rule", "asset", "organization")
     f = {
         "q":            request.GET.get("q", ""),
         "severity":     request.GET.getlist("severity"),
         "status":       request.GET.getlist("status"),
         "organization": request.GET.getlist("organization"),
     }
-    if f["severity"]: qs = qs.filter(severity__in=f["severity"])
-    if f["status"]:   qs = qs.filter(status__in=f["status"])
-    if f["q"]:        qs = qs.filter(rule__name__icontains=f["q"])
-    if f["organization"]:
-        qs = qs.filter(organization_id__in=f["organization"])
-
+    if f["severity"]:     qs = qs.filter(severity__in=f["severity"])
+    if f["status"]:       qs = qs.filter(status__in=f["status"])
+    if f["q"]:            qs = qs.filter(rule__name__icontains=f["q"])
+    if f["organization"]: qs = qs.filter(organization_id__in=f["organization"])
     tr = parse_time_range(request)
     qs = qs.filter(created_at__gte=tr["since"], created_at__lte=tr["until"])
-    f["range"]   = tr["range"]
-    f["from_ms"] = tr["from_ms"]
-    f["to_ms"]   = tr["to_ms"]
-    f["refresh"] = tr["refresh"]
+    f.update(range=tr["range"], from_ms=tr["from_ms"], to_ms=tr["to_ms"], refresh=tr["refresh"])
+    return qs, f
+
+
+@login_required
+def alert_list(request):
+    qs, f = _alerts_filtered(request)
 
     sort = request.GET.get("sort", "-created_at")
     allowed_sort = {"created_at", "-created_at", "severity", "-severity",
@@ -161,7 +161,7 @@ def notifications_logs(request):
 
     sort = request.GET.get("sort", "-created_at")
     allowed_sort = {"created_at", "-created_at", "severity", "-severity",
-                    "status", "-status", "rule__name", "-rule__name"}
+                    "status", "-status", "duration_ms", "-duration_ms"}
     if sort not in allowed_sort:
         sort = "-created_at"
     f["sort"] = sort
@@ -240,18 +240,7 @@ from siem_core.exports import dispatch_export
 
 @login_required
 def alerts_export(request):
-    qs = (scoped(Alert, request)
-          .select_related("rule", "asset", "organization"))
-
-    severity = request.GET.getlist("severity")
-    status = request.GET.getlist("status")
-    q = request.GET.get("q", "")
-    if severity: qs = qs.filter(severity__in=severity)
-    if status:   qs = qs.filter(status__in=status)
-    if q:        qs = qs.filter(rule__name__icontains=q)
-
-    tr = parse_time_range(request)
-    qs = qs.filter(created_at__gte=tr["since"], created_at__lte=tr["until"])
+    qs, _ = _alerts_filtered(request)
     qs = qs.order_by("-created_at")[:50000]
 
     headers = ["Время", "Организация", "Критичность", "Статус",

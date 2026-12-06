@@ -1,4 +1,4 @@
-{% extends "base.html" %}{% load siem_nav %}
+{% extends "base.html" %}{% load siem_badges %}{% load siem_nav %}
 {% block title %}{{ integration.name }}{% endblock %}
 {% block content %}
 {% has_perm "manage_sources" as can_manage %}
@@ -33,18 +33,12 @@
   {% endif %}
 </div>
 
-{% if messages %}{% for m in messages %}
-  <div class="mb-3 p-2 rounded bg-green-50 text-green-800 text-sm">{{ m }}</div>
-{% endfor %}{% endif %}
 
 <div class="grid grid-cols-3 gap-4 mb-4">
   <section class="col-span-2 bg-white border border-slate-200 rounded p-4 text-sm grid grid-cols-2 gap-3">
     <div><span class="text-slate-500">Транспорт:</span> {{ integration.get_transport_display }}</div>
     <div><span class="text-slate-500">Состояние:</span>
-      {% if integration.state == 'ok' %}<span class="px-2 py-0.5 rounded bg-green-100 text-green-800 text-xs">ok</span>
-      {% elif integration.state == 'delay' %}<span class="px-2 py-0.5 rounded bg-amber-100 text-amber-800 text-xs">задержка</span>
-      {% elif integration.state == 'no_data' %}<span class="px-2 py-0.5 rounded bg-rose-100 text-rose-800 text-xs">нет данных</span>
-      {% else %}<span class="px-2 py-0.5 rounded bg-red-100 text-red-800 text-xs">ошибки</span>{% endif %}
+      {% state_badge integration.state %}
     </div>
     <div><span class="text-slate-500">EPS:</span> {{ integration.eps }}</div>
     <div><span class="text-slate-500">Включена:</span>

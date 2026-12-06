@@ -60,6 +60,9 @@
   <main :class="sidebarCollapsed ? 'ml-14' : 'ml-60'"
         class="no-anim pt-14 min-h-screen flex flex-col">
     <div class="flex-1 p-6">
+      {% if messages %}<div class="space-y-2 mb-4">{% for m in messages %}
+        <div class="p-2 rounded text-sm {% if m.tags == 'error' %}bg-red-50 text-red-800{% elif m.tags == 'warning' %}bg-amber-50 text-amber-800{% elif m.tags == 'info' %}bg-slate-100 text-slate-700{% else %}bg-green-50 text-green-800{% endif %}">{{ m }}</div>
+      {% endfor %}</div>{% endif %}
       {% block content %}{% endblock %}
     </div>
     {% include "partials/footer.html" %}

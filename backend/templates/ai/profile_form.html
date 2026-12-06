@@ -6,9 +6,6 @@
   {% if profile %}Профиль «{{ profile.name }}»{% else %}Новый профиль{% endif %}
 </h1>
 
-{% if messages %}{% for m in messages %}
-  <div class="mb-3 p-2 rounded {% if m.tags == 'error' %}bg-red-50 text-red-800{% else %}bg-green-50 text-green-800{% endif %} text-sm">{{ m }}</div>
-{% endfor %}{% endif %}
 
 {% if test_result %}
 <div class="bg-slate-50 border border-slate-200 rounded p-3 mb-4 text-sm">

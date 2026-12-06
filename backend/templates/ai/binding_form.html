@@ -4,9 +4,6 @@
 <a href="{% url 'ai:bindings' %}" class="text-sm text-slate-500 hover:underline">← к привязкам</a>
 <h1 class="text-xl font-semibold mt-2 mb-4">Новая привязка</h1>
 
-{% if messages %}{% for m in messages %}
-  <div class="mb-3 p-2 rounded {% if m.tags == 'error' %}bg-red-50 text-red-800{% else %}bg-green-50 text-green-800{% endif %} text-sm">{{ m }}</div>
-{% endfor %}{% endif %}
 
 <form method="post"
       class="bg-white border border-slate-200 rounded p-4 max-w-2xl space-y-3 text-sm"

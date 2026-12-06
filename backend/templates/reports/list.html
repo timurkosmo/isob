@@ -14,11 +14,6 @@
   {% endif %}
 </div>
 
-{% if messages %}{% for m in messages %}
-  <div class="mb-3 p-2 rounded
-    {% if m.tags == 'error' %}bg-red-50 text-red-800{% else %}bg-green-50 text-green-800{% endif %}
-    text-sm">{{ m }}</div>
-{% endfor %}{% endif %}
 
 <form method="get" class="flex flex-wrap gap-2 mb-4 bg-white p-3 border border-slate-200 rounded">
   {% include "partials/org_filter.html" %}

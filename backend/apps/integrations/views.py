@@ -2,7 +2,6 @@
 # Разработано в ООО "ВИС центр" (https://vis.center) - ИТ-интегратор.
 # Все права защищены.
 
-import secrets
 from django.contrib import messages
 from django.contrib.auth.decorators import login_required
 from django.shortcuts import render, redirect, get_object_or_404
@@ -13,11 +12,7 @@ from apps.tenancy.scoping import scoped
 from apps.assets.models import Asset
 from apps.sources.models import Source
 from siem_core.pagination import paginate
-from .models import Integration
-
-
-def _gen_token():
-    return secrets.token_urlsafe(32)
+from .models import Integration, _gen_token
 
 
 @login_required

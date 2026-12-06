@@ -3,9 +3,6 @@
 {% block content %}
 <h1 class="text-xl font-semibold mb-4">Профиль</h1>
 
-{% if messages %}{% for m in messages %}
-  <div class="mb-3 p-2 rounded {% if m.tags == 'error' %}bg-red-50 text-red-800{% else %}bg-green-50 text-green-800{% endif %} text-sm">{{ m }}</div>
-{% endfor %}{% endif %}
 
 <div class="grid grid-cols-2 gap-4">
   <form method="post" class="bg-white border border-slate-200 rounded p-4 space-y-3 text-sm">

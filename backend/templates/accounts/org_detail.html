@@ -4,9 +4,6 @@
 <a href="{% url 'accounts:org_list' %}" class="text-sm text-slate-500 hover:underline">← к списку</a>
 <h1 class="text-xl font-semibold mt-2 mb-4">{{ org.name }}</h1>
 
-{% if messages %}{% for m in messages %}
-  <div class="mb-3 p-2 rounded bg-green-50 text-green-800 text-sm">{{ m }}</div>
-{% endfor %}{% endif %}
 
 <div class="bg-white border border-slate-200 rounded p-4 text-sm mb-6">
   <div><span class="text-slate-500">Slug:</span> <span class="font-mono">{{ org.slug }}</span></div>
