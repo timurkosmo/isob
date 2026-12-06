@@ -12,8 +12,6 @@ x-env: &default-env
   DATABASE_URL: postgres://siem:${POSTGRES_PASSWORD}@postgres:5432/siem
   REDIS_URL: redis://valkey:6379/0
   KAFKA_BOOTSTRAP: kafka:9092
-  MEILI_URL: http://meilisearch:7700
-  MEILI_KEY: ${MEILI_MASTER_KEY}
   TZ: ${TZ}
   AI_ENCRYPTION_KEY: ${AI_ENCRYPTION_KEY:-}
   TRUSTED_PROXIES: ${TRUSTED_PROXIES:-127.0.0.1/32,::1/128,172.16.0.0/12}
@@ -47,15 +45,6 @@ services:
     restart: unless-stopped
     image: valkey/valkey:8-alpine
     command: ["valkey-server", "--save", "", "--appendonly", "no"]
-
-  meilisearch:
-    restart: unless-stopped
-    image: getmeili/meilisearch:v1.10
-    environment:
-      MEILI_MASTER_KEY: ${MEILI_MASTER_KEY}
-      MEILI_ENV: production
-    volumes:
-      - meili:/meili_data
 
   kafka:
     restart: unless-stopped
@@ -93,7 +82,6 @@ services:
       postgres: { condition: service_healthy }
       valkey: { condition: service_started }
       kafka: { condition: service_started }
-      meilisearch: { condition: service_started }
 
   ingest:
     restart: unless-stopped
@@ -110,29 +98,11 @@ services:
     environment: *default-env
     depends_on: [kafka]
 
-  aggregator:
-    restart: unless-stopped
-    build: { context: ./workers/aggregator }
-    environment: *default-env
-    depends_on: [kafka]
-
-  enricher:
-    restart: unless-stopped
-    build: { context: ./workers/enricher }
-    environment: *default-env
-    depends_on: [kafka, web]
-
   store_writer:
     restart: unless-stopped
     build: { context: ./workers/store_writer }
     environment: *default-env
     depends_on: [kafka, postgres]
-
-  search_indexer:
-    restart: unless-stopped
-    build: { context: ./workers/search_indexer }
-    environment: *default-env
-    depends_on: [kafka, meilisearch]
 
 
   ai_worker:
@@ -161,7 +131,6 @@ services:
 
 volumes:
   pgdata:
-  meili:
   kafkadata:
   staticfiles:
   mediafiles:

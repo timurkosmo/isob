@@ -4,6 +4,7 @@
 
 from django.contrib import messages
 from django.contrib.auth.decorators import login_required
+from django.db.models import Count, Q
 from django.shortcuts import render, redirect, get_object_or_404
 from django.utils import timezone
 from django.views.decorators.http import require_POST
@@ -17,7 +18,9 @@ from .models import TableList, ListEntry
 
 @login_required
 def list_index(request):
-    qs = scoped(TableList, request).select_related("organization")
+    alive = Q(entries__expires_at__isnull=True) | Q(entries__expires_at__gte=timezone.now())
+    qs = (scoped(TableList, request).select_related("organization")
+          .annotate(entries_count=Count("entries", filter=alive)))
     f = {
         "q":            request.GET.get("q", ""),
         "kind":         request.GET.getlist("kind"),
@@ -29,8 +32,6 @@ def list_index(request):
         qs = qs.filter(organization_id__in=f["organization"])
     page_obj = paginate(request, qs.order_by("name"), per_page=50)
     lists = list(page_obj.object_list)
-    for l in lists:
-        l.entries_count = l.entries.count()
     return render(request, "lists/list.html", {
         "page_obj": page_obj,
         "lists":    lists,
@@ -43,6 +44,8 @@ def list_index(request):
 def list_detail(request, pk):
     qs = scoped(TableList, request)
     lst = get_object_or_404(qs, pk=pk)
+    # TTL: истёкшие записи удаляем при просмотре списка
+    lst.entries.filter(expires_at__lt=timezone.now()).delete()
     entries = lst.entries.order_by("-created_at")[:500]
     return render(request, "lists/detail.html",
                   {"list": lst, "entries": entries,

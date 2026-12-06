@@ -35,7 +35,10 @@
 <pre class="bg-slate-900 text-slate-100 rounded p-4 text-xs overflow-x-auto mb-4">{{ job.payload|pprint }}</pre>
 
 {% if job.result %}
-<h2 class="font-semibold mb-2">Результат</h2>
+<div class="flex items-center gap-2 mb-2">
+  <h2 class="font-semibold">Результат</h2>
+  {% if job.result.text %}{% include "partials/copy_button.html" with value=job.result.text label="Скопировать ответ" %}{% endif %}
+</div>
 
 {% if job.result.text %}
 <div class="bg-white border border-slate-200 rounded p-4 text-sm whitespace-pre-wrap mb-4">{{ job.result.text }}</div>

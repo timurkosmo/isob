@@ -21,22 +21,12 @@ services:
     ports:
       - "5432:5432"
 
-  meilisearch:
-    ports:
-      - "7700:7700"
-
   ingest:
     volumes: [ "./workers/ingest:/app" ]
   normalizer:
     volumes: [ "./workers/normalizer:/app" ]
-  aggregator:
-    volumes: [ "./workers/aggregator:/app" ]
-  enricher:
-    volumes: [ "./workers/enricher:/app" ]
   store_writer:
     volumes: [ "./workers/store_writer:/app" ]
-  search_indexer:
-    volumes: [ "./workers/search_indexer:/app" ]
   ai_worker:
     volumes: [ "./workers/ai_worker:/app" ]
   correlator:

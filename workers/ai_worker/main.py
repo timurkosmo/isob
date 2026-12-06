@@ -225,7 +225,7 @@ def process_summarize_incident(conn, job):
         api_key=api_key,
         model=profile["model_name"],
         messages=messages,
-        temperature=float(profile["temperature"] or 0.2),
+        temperature=float(profile["temperature"]) if profile["temperature"] is not None else 0.2,
         max_tokens=int(profile["max_tokens"] or 1024),
         extra_headers=extra_headers if isinstance(extra_headers, dict) else {},
         timeout=int(profile["timeout_s"] or 60),

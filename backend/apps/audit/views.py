@@ -117,17 +117,6 @@ def system_status(request):
     except Exception as ex:
         checks.append(("Kafka", False, "—", str(ex)[:200]))
 
-    try:
-        import urllib.request
-        t0 = time.monotonic()
-        with urllib.request.urlopen(
-            getattr(settings, "MEILI_URL", "http://meilisearch:7700") + "/health",
-            timeout=2) as resp:
-            ok = resp.status == 200
-        checks.append(("Meilisearch", ok,
-                       f"{int((time.monotonic()-t0)*1000)} мс", ""))
-    except Exception as ex:
-        checks.append(("Meilisearch", False, "—", str(ex)[:200]))
 
     stats = {}
     with connection.cursor() as cur:
@@ -401,6 +390,10 @@ def licenses(request):
         ("Alpine.js",         "Caleb Porzio and contributors",                 "MIT",             "JavaScript-фреймворк для интерактивности"),
         ("Tailwind CSS",      "Tailwind Labs Inc.",                            "MIT",             "CSS-фреймворк для оформления интерфейса"),
         ("Lucide",            "Lucide Contributors",                           "ISC",             "Набор SVG-иконок интерфейса"),
+        ("openpyxl",          "Eric Gazoni, Charlie Clark",                    "MIT",             "Формирование XLSX"),
+        ("PyYAML",            "Kirill Simonov и др.",                          "MIT",             "Разбор правил Sigma"),
+        ("cryptography",      "Python Cryptographic Authority",                "Apache-2.0 / BSD-3-Clause", "Шифрование ключей провайдеров ИИ"),
+        ("highlight.js",      "Ivan Sagalaev и др.",                           "BSD-3-Clause",    "Подсветка YAML на карточке правила"),
         ("Docker Engine",     "Docker, Inc.",                                  "Apache-2.0",      "Контейнерная среда исполнения"),
         ("Docker Compose",    "Docker, Inc.",                                  "Apache-2.0",      "Оркестрация набора контейнеров"),
         ("YAML",              "Clark Evans, Ingy döt Net, Oren Ben-Kiki",      "MIT",             "Формат описания правил Sigma"),

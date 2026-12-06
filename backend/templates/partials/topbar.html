@@ -104,7 +104,8 @@
 
     {% if user.is_authenticated %}
       <div class="relative">
-        <button @click="userMenu = !userMenu" class="px-3 py-1.5 rounded hover:bg-slate-100">
+        <button @click="userMenu = !userMenu" class="inline-flex items-center gap-2 px-2 py-1 rounded hover:bg-slate-100">
+          <span class="inline-flex w-7 h-7 rounded-full bg-slate-200 text-slate-700 text-xs font-semibold items-center justify-center">{% if user.first_name %}{{ user.first_name|slice:":1"|upper }}{{ user.last_name|slice:":1"|upper }}{% else %}{{ user.username|slice:":1"|upper }}{% endif %}</span>
           {{ user.username }} <span class="text-slate-400">▾</span>
         </button>
         <div x-show="userMenu" x-cloak @click.outside="userMenu = false"

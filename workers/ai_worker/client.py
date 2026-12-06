@@ -8,6 +8,8 @@ import time
 from dataclasses import dataclass
 from urllib import request as urlreq, error as urlerr
 
+from masking import mask
+
 
 @dataclass
 class ChatResult:
@@ -26,6 +28,8 @@ def chat(base_url, api_key, model, messages, *,
          temperature=0.2, max_tokens=1024,
          extra_headers=None, timeout=60):
     url = base_url.rstrip("/") + "/chat/completions"
+    # пароли, токены, cookie и номера карт модели не отправляем
+    messages = [{**m, "content": mask(str(m.get("content", "")))} for m in messages]
     body = {
         "model": model,
         "messages": messages,

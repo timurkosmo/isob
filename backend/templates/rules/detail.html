@@ -48,7 +48,6 @@
   <div><span class="text-slate-500">ATT&CK:</span> {{ rule.attack_techniques|join:", "|default:"—" }}</div>
   <div><span class="text-slate-500">OWASP:</span> {{ rule.owasp|join:", "|default:"—" }}</div>
   <div><span class="text-slate-500">Версия:</span> {{ rule.version }}</div>
-  <div><span class="text-slate-500">Доля ложных:</span> {{ rule.false_positive_rate }}</div>
   <div class="col-span-2">
     <span class="text-slate-500">Описание:</span>
     <div class="mt-1">{{ rule.description|linebreaksbr|default:"—" }}</div>
