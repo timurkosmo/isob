@@ -68,6 +68,7 @@ TEMPLATES = [{
             "apps.tenancy.context_processors.organization_context",
             "apps.dashboard.context_processors.branding",
             "apps.dashboard.menu_counters.menu_counters",
+            "apps.dashboard.menu_counters.topbar_alerts",
         ],
     },
 }]

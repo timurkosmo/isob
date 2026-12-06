@@ -471,11 +471,11 @@ def profiles_wizard(request):
                 continue
             name = f"{prefix}: {tpl['name']}" if prefix else tpl["name"]
             if AIProfile.objects.filter(
-                    organization=request.organization, name=name).exists():
+                    organization=provider.organization, name=name).exists():
                 skipped += 1
                 continue
             AIProfile.objects.create(
-                organization=request.organization,
+                organization=provider.organization,
                 provider=provider,
                 name=name,
                 model_name=model_name,
@@ -597,7 +597,7 @@ def binding_create(request):
                 messages.error(request, "Выберите задачу")
                 return redirect("ai:binding_create")
             if AIProfileBinding.objects.filter(
-                    organization=request.organization,
+                    organization=profile.organization,
                     scope=scope, task_kind=task_kind).exists():
                 messages.error(request,
                     f"Для задачи «{dict(AIProfile.TaskKind.choices)[task_kind]}» "
@@ -610,19 +610,19 @@ def binding_create(request):
                 messages.error(request, "Выберите источник")
                 return redirect("ai:binding_create")
             if AIProfileBinding.objects.filter(
-                    organization=request.organization,
+                    organization=profile.organization,
                     scope=scope, source_id=source_id).exists():
                 messages.error(request, "Для этого источника уже есть привязка")
                 return redirect("ai:binding_create")
 
         elif scope == AIProfileBinding.Scope.ORGANIZATION_DEFAULT:
             if AIProfileBinding.objects.filter(
-                    organization=request.organization, scope=scope).exists():
+                    organization=profile.organization, scope=scope).exists():
                 messages.error(request, "Дефолт организации уже задан")
                 return redirect("ai:binding_create")
 
         AIProfileBinding.objects.create(
-            organization=request.organization,
+            organization=profile.organization,
             profile=profile,
             scope=scope,
             task_kind=task_kind,

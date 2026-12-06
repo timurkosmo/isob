@@ -82,7 +82,7 @@ services:
     command: >
       sh -c "python manage.py migrate --noinput &&
              python manage.py collectstatic --noinput &&
-             gunicorn config.wsgi:application -b 0.0.0.0:8000 -w 4 -k gthread --threads 4"
+             gunicorn config.wsgi:application -b 0.0.0.0:8000 -w 4 -k gthread --threads 4 --timeout 180"
     environment: *default-env
     volumes:
       - staticfiles:/app/staticfiles

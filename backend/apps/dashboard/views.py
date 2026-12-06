@@ -107,6 +107,7 @@ class RobotsView(TemplateView):
 def quick_search(request):
     """Умный поиск: по префиксу инцидента, IP, slug правила, имени актива."""
     from django.shortcuts import redirect
+    from urllib.parse import urlencode
     q = (request.GET.get("q") or "").strip()
     if not q:
         return redirect("dashboard")
@@ -121,7 +122,7 @@ def quick_search(request):
     # Похоже на IP
     import re
     if re.fullmatch(r"\d{1,3}(?:\.\d{1,3}){3}", q):
-        return redirect(f"/events/?ip={q}")
+        return redirect("/events/?" + urlencode({"ip": q}))
 
     # Пробуем slug правила
     from apps.rules.models import Rule
@@ -136,7 +137,7 @@ def quick_search(request):
         return redirect("assets:detail", pk=a.pk)
 
     # По умолчанию - события с подстрокой
-    return redirect(f"/events/?q={q}")
+    return redirect("/events/?" + urlencode({"q": q}))
 
 
 @login_required
