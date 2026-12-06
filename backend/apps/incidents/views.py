@@ -270,6 +270,7 @@ def incident_status(request, pk):
             severity=_severity_from_priority(inc.priority),
             object_type="incident",
             object_id=inc.id,
+            data=_incident_data(inc),
         )
     except Exception:
         pass
@@ -453,6 +454,7 @@ def incident_close(request, pk):
             severity=_severity_from_priority(inc.priority),
             object_type="incident",
             object_id=inc.id,
+            data=_incident_data(inc),
         )
     except Exception:
         pass
@@ -575,6 +577,7 @@ def incident_create_from_alert(request, alert_pk):
                 severity=_severity_from_priority(inc.priority),
                 object_type="incident",
                 object_id=inc.id,
+                data=_incident_data(inc),
             )
         except Exception:
             pass
@@ -680,3 +683,16 @@ def incidents_export(request):
             ]
 
     return dispatch_export(request, "incidents", "Инциденты", headers, rows())
+
+
+def _incident_data(inc):
+    """Структурированные поля инцидента для webhook."""
+    from django.conf import settings
+    base = settings.ISOB_BASE_URL.rstrip("/")
+    return {"incident": {
+        "id": inc.id, "number": inc.number, "title": inc.title,
+        "status": inc.status, "priority": inc.priority,
+        "assignee": inc.assignee.username if inc.assignee else None,
+        "url": f"{base}/incidents/{inc.id}/",
+        "api_url": f"{base}/api/v1/incidents/{inc.id}/",
+    }}

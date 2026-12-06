@@ -26,6 +26,7 @@ def _fail(component, ex):
 class Health(APIView):
     """Базовая проверка живучести. Отвечает если Django поднят."""
     permission_classes = [AllowAny]
+    authentication_classes = []
 
     def get(self, request):
         return Response({"status": "ok"})
@@ -35,6 +36,7 @@ class HealthDeep(APIView):
     """Расширенная проверка: БД, Valkey, Kafka.
     Возвращает 200 если все критичные компоненты в норме, 503 иначе."""
     permission_classes = [AllowAny]
+    authentication_classes = []
 
     def get(self, request):
         checks = {}

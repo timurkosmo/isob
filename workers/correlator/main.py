@@ -203,6 +203,8 @@ def publish_alert(producer, alert_id, org_id, rule, event, extra):
         "rule_name": rule.name,
         "severity": rule.severity,
         "subject_ip": get_field(event, "source.ip") or "",
+        "subject_user": get_field(event, "user.name") or "",
+        "asset_id": event.get("asset_id"),
         "details": _build_note(event, extra),
     }
     try:

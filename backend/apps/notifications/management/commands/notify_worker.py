@@ -12,6 +12,7 @@ import json
 import logging
 import os
 
+from django.conf import settings
 from django.core.management.base import BaseCommand
 from django.db import close_old_connections
 
@@ -64,6 +65,20 @@ class Command(BaseCommand):
                 f"IP-источник: {data.get('subject_ip') or '-'}\n"
                 f"Детали: {data.get('details') or '-'}\n"
                 f"Оповещение: #{data.get('alert_id')}\n")
+        alert_id = data.get("alert_id")
+        base = settings.ISOB_BASE_URL.rstrip("/")
+        payload = {"alert": {
+            "id": alert_id,
+            "rule_id": data.get("rule_id"),
+            "rule": rule,
+            "severity": severity,
+            "ip": data.get("subject_ip") or None,
+            "user": data.get("subject_user") or None,
+            "asset_id": data.get("asset_id"),
+            "details": data.get("details") or "",
+            "url": f"{base}/alerts/{alert_id}/",
+            "api_url": f"{base}/api/v1/alerts/{alert_id}/",
+        }}
         send(organization=org, event_kind="alert",
              subject=f"[{severity.upper()}] {rule}", body=body,
-             severity=severity, object_type="alert", object_id=data.get("alert_id"))
+             severity=severity, object_type="alert", object_id=alert_id, data=payload)

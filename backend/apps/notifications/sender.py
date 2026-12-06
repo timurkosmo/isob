@@ -34,7 +34,7 @@ def _severity_passes(channel: Channel, severity: str) -> bool:
 
 
 def send(*, organization, event_kind, subject, body,
-         severity="", object_type="", object_id="", channel=None):
+         severity="", object_type="", object_id="", channel=None, data=None):
     """Рассылает уведомление по всем включённым каналам организации.
     Если передан channel, отправляет только по нему (для тестовой отправки).
     Возвращает список созданных NotificationLog.
@@ -50,13 +50,13 @@ def send(*, organization, event_kind, subject, body,
         if not _severity_passes(ch, severity):
             continue
         log = _send_one(ch, organization, event_kind, subject, body,
-                        severity, object_type, object_id)
+                        severity, object_type, object_id, data)
         results.append(log)
     return results
 
 
 def _send_one(ch, organization, event_kind, subject, body,
-              severity, object_type, object_id):
+              severity, object_type, object_id, data=None):
     t0 = time.monotonic()
     log = NotificationLog(
         organization=organization,
@@ -74,7 +74,7 @@ def _send_one(ch, organization, event_kind, subject, body,
             _send_email(ch, subject, body, log)
         else:
             _send_webhook(ch, organization, event_kind, subject, body,
-                          severity, object_type, object_id, log)
+                          severity, object_type, object_id, log, data)
         log.status = NotificationLog.Status.OK
     except Exception as ex:
         log.status = NotificationLog.Status.FAIL
@@ -105,7 +105,7 @@ def _send_email(ch, subject, body, log):
 
 
 def _send_webhook(ch, organization, event_kind, subject, body,
-                  severity, object_type, object_id, log):
+                  severity, object_type, object_id, log, data=None):
     if not ch.webhook_url:
         raise RuntimeError("Не указан URL webhook")
 
@@ -118,6 +118,8 @@ def _send_webhook(ch, organization, event_kind, subject, body,
         "object_id": str(object_id) if object_id else "",
         "organization": organization.name if organization else "",
         "ts": timezone.now().isoformat(),
+        # структурированные поля для автоматической обработки получателем
+        "data": data or {},
     }
     data = json.dumps(payload, ensure_ascii=False).encode("utf-8")
 

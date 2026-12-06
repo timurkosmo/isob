@@ -51,6 +51,12 @@
   <button class="mt-3 px-4 py-2 rounded bg-slate-900 text-white">Создать токен</button>
 </form>
 
+<div class="bg-slate-50 border border-slate-200 rounded p-3 mb-4 text-xs text-slate-600">
+  REST API только для чтения: <code>GET /api/v1/alerts/</code>, <code>GET /api/v1/incidents/</code>.
+  Заголовок <code>Authorization: Bearer ТОКЕН</code>, токену нужна область <code>read</code>.
+  Описание методов: <a href="/api/docs/" class="text-blue-700 hover:underline">/api/docs/</a>.
+</div>
+
 <h2 class="font-semibold mb-2">Мои токены</h2>
 <div class="bg-white border border-slate-200 rounded">
   <table class="text-sm w-full">

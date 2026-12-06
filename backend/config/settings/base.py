@@ -89,16 +89,17 @@ REST_FRAMEWORK = {
     "DEFAULT_SCHEMA_CLASS": "drf_spectacular.openapi.AutoSchema",
     "DEFAULT_AUTHENTICATION_CLASSES": [
         "rest_framework.authentication.SessionAuthentication",
-        "rest_framework.authentication.TokenAuthentication",
+        "apps.api.auth.APITokenAuthentication",
     ],
     "DEFAULT_PERMISSION_CLASSES": ["rest_framework.permissions.IsAuthenticated"],
     "DEFAULT_PAGINATION_CLASS":
         "rest_framework.pagination.LimitOffsetPagination",
     "PAGE_SIZE": 50,
+    "DEFAULT_THROTTLE_RATES": {"user": "600/min"},
 }
 
 SPECTACULAR_SETTINGS = {
-    "TITLE": "SIEM API",
+    "TITLE": "ИСОБ API",
     "VERSION": "v1",
     "SERVE_INCLUDE_SCHEMA": False,
 }
@@ -203,3 +204,6 @@ CACHES = {
 # Отдельный ключ шифрования API-ключей провайдеров ИИ.
 # Если не задан, используется производный от SECRET_KEY (как раньше).
 AI_ENCRYPTION_KEY = os.environ.get("AI_ENCRYPTION_KEY", "")
+
+# Адрес интерфейса для ссылок в уведомлениях
+ISOB_BASE_URL = os.environ.get("ISOB_BASE_URL", "https://siem.vis.center")
