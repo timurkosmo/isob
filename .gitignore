@@ -54,3 +54,5 @@ node_modules/
 # Служебная папка
 /scripts/
 /backend/logs/
+*.sql
+siem_*.md
