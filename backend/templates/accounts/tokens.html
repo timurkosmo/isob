@@ -1,7 +1,8 @@
 {% extends "base.html" %}{% load siem_nav %}
 {% block title %}API-токены{% endblock %}
 {% block content %}
-<h1 class="text-xl font-semibold mb-4">API-токены</h1>
+<h1 class="text-xl font-semibold mb-2">API-токены</h1>
+<p class="text-sm text-slate-600 mb-4 max-w-3xl">Токены для внешних систем, которые <b>читают</b> оповещения и инциденты через REST API (<a href="/api/docs/" class="text-blue-700 hover:underline">документация API</a>). Токен действует с правами вашей учётной записи. Токены интеграций для <b>отправки</b> событий в ИСОБ выпускаются на карточке интеграции.</p>
 
 
 {% if new_token_value %}
@@ -43,8 +44,6 @@
       <label class="block text-slate-500 mb-1">Область действия</label>
       <div class="flex gap-3 text-xs pt-1.5">
         <label class="inline-flex items-center gap-1"><input type="checkbox" name="scope" value="read" checked> read</label>
-        <label class="inline-flex items-center gap-1"><input type="checkbox" name="scope" value="write"> write</label>
-        <label class="inline-flex items-center gap-1"><input type="checkbox" name="scope" value="ingest"> ingest</label>
       </div>
     </div>
   </div>

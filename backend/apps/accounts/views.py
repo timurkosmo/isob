@@ -128,7 +128,7 @@ def tokens(request):
         if action == "create":
             name   = request.POST.get("name", "").strip() or "без названия"
             org_id = request.POST.get("organization") or None
-            scope  = request.POST.getlist("scope")
+            scope  = ["read"]          # API только читает данные
             expires_days = int(request.POST.get("expires_days") or 0)
             expires_at = (timezone.now() + timezone.timedelta(days=expires_days)
                           if expires_days > 0 else None)
