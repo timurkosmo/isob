@@ -23,6 +23,7 @@
           <div class="text-xs {% if t.ok %}text-slate-600{% else %}text-amber-800{% endif %}">
             {% if t.ok %}{{ t.profile }}{% else %}не настроена{% endif %}
           </div>
+          {% if t.usage %}<div class="text-[11px] text-slate-400 mt-0.5">{{ t.usage }}</div>{% endif %}
         </div>
         {% if t.ok %}
           <span class="text-green-700 text-sm">✓</span>
@@ -81,6 +82,7 @@
           {% elif b.scope == 'source' %}
             {% if b.source %}<a href="{% url 'sources:detail' b.source.pk %}" class="text-blue-700 hover:underline">{{ b.source.name }}</a>{% else %}—{% endif %}
           {% else %}—{% endif %}
+          {% if b.usage_text %}<div class="text-[11px] text-slate-500 mt-0.5">{% if b.usage_url %}<a href="{{ b.usage_url }}" class="hover:underline">{{ b.usage_text }} →</a>{% else %}{{ b.usage_text }}{% endif %}</div>{% endif %}
         </td>
         <td>
           <a href="{% url 'ai:profile_edit' b.profile.pk %}" class="text-blue-700 hover:underline">{{ b.profile.name }}</a>

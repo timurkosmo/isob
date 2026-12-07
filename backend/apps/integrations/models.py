@@ -41,6 +41,9 @@ class Integration(TenantModel):
     eps = models.FloatField(default=0)
     parse_error_rate = models.FloatField(default=0)
     enabled = models.BooleanField(default=True)
+    disabled_by_asset = models.BooleanField(
+        default=False,
+        help_text="Выключена вместе с активом, включится при включении актива")
 
     class Meta:
         unique_together = [("organization", "name")]

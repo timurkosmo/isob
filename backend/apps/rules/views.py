@@ -19,6 +19,20 @@ def _parse_list(s):
     return [x.strip() for x in s.split(",") if x.strip()]
 
 
+def _yaml_error(text):
+    """Текст ошибки, если правило не разбирается, иначе пустая строка."""
+    if not text.strip():
+        return ""
+    import yaml
+    try:
+        data = yaml.safe_load(text)
+    except yaml.YAMLError as ex:
+        return "Ошибка YAML: " + " ".join(str(ex).split())[:300]
+    if not isinstance(data, dict) or not isinstance(data.get("detection"), dict):
+        return "В правиле нет блока detection"
+    return ""
+
+
 def _rules_filtered(request):
     """Общий фильтр списка и выгрузки. Источник правила определяем по префиксу slug."""
     from django.db.models import Q
@@ -29,6 +43,7 @@ def _rules_filtered(request):
         "state":        request.GET.getlist("state"),
         "kind":         request.GET.getlist("kind"),
         "source":       request.GET.getlist("source"),
+        "exec":         request.GET.getlist("exec"),
         "organization": request.GET.getlist("organization"),
     }
     if f["q"]:        qs = qs.filter(name__icontains=f["q"])
@@ -44,6 +59,9 @@ def _rules_filtered(request):
             if s in src:
                 cond |= src[s]
         qs = qs.filter(cond)
+    if f["exec"]:
+        m = {"error": "error", "ok": "ok", "unchecked": ""}
+        qs = qs.filter(exec_status__in=[m[x] for x in f["exec"] if x in m])
     if f["organization"]:
         qs = qs.filter(organization_id__in=f["organization"])
     return qs, f
@@ -57,7 +75,7 @@ SOURCE_OPTIONS = [("manual", "Созданные вручную"),
 @login_required
 def rule_list(request):
     qs, f = _rules_filtered(request)
-    page_obj = paginate(request, qs.order_by("name"), per_page=50)
+    page_obj = paginate(request, qs.order_by("name", "id"), per_page=50)
     return render(request, "rules/list.html", {
         "page_obj":       page_obj,
         "rules":          page_obj.object_list,
@@ -66,6 +84,8 @@ def rule_list(request):
         "states":         Rule.State.choices,
         "kinds":          Rule.Kind.choices,
         "source_options": SOURCE_OPTIONS,
+        "exec_options":   [("error", "Не исполняются"), ("ok", "Исполняются"),
+                           ("unchecked", "Не проверены")],
     })
 
 
@@ -155,6 +175,18 @@ def rule_create_advanced(request):
             return redirect("rules:create_advanced")
         name = request.POST["name"]
         slug = request.POST.get("slug") or slugify(name)
+        err = _yaml_error(request.POST.get("sigma_yaml", ""))
+        if err:
+            messages.error(request, err)
+            return _render_form(request, Rule(
+                name=name, slug=request.POST.get("slug", ""),
+                description=request.POST.get("description", ""),
+                kind=request.POST.get("kind", Rule.Kind.SIMPLE),
+                severity=request.POST.get("severity", Rule.Severity.MEDIUM),
+                state=request.POST.get("state", Rule.State.DRAFT),
+                attack_techniques=_parse_list(request.POST.get("attack_techniques", "")),
+                owasp=_parse_list(request.POST.get("owasp", "")),
+                sigma_yaml=request.POST.get("sigma_yaml", "")))
         r = Rule.objects.create(
             organization=target_org,
             slug=slug, name=name,
@@ -188,7 +220,12 @@ def rule_edit(request, pk):
         r.attack_techniques = _parse_list(request.POST.get("attack_techniques", ""))
         r.owasp = _parse_list(request.POST.get("owasp", ""))
         r.sigma_yaml = new_yaml
+        err = _yaml_error(new_yaml)
+        if err:
+            messages.error(request, err)
+            return _render_form(request, r)      # изменения не сохраняются
         if changed:
+            r.exec_status = ""
             r.version += 1
             RuleVersion.objects.create(
                 rule=r, version=r.version, sigma_yaml=new_yaml, author=request.user)
@@ -284,7 +321,7 @@ from siem_core.exports import dispatch_export
 @login_required
 def rules_export_list(request):
     qs, _ = _rules_filtered(request)
-    qs = qs.order_by("name")[:50000]
+    qs = qs.order_by("name", "id")[:50000]
     headers = ["slug", "Название", "Тип", "Критичность", "Состояние",
                "ATT&CK", "OWASP", "Версия", "Организация"]
 

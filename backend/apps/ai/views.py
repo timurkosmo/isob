@@ -41,7 +41,7 @@ def ai_overview(request):
         by_type[row["type"]] = by_type.get(row["type"], 0) + 1
 
     last_jobs = qs.select_related("profile",
-                                   "profile__provider").order_by("-created_at")[:20]
+                                   "profile__provider").order_by("-created_at", "-id")[:20]
 
     providers_count = scoped(AIProvider, request).count()
     profiles_count  = scoped(AIProfile, request).count()
@@ -71,7 +71,7 @@ def ai_jobs(request):
     if f["organization"]:
         qs = qs.filter(organization_id__in=f["organization"])
 
-    page_obj = paginate(request, qs.order_by("-created_at"), per_page=50)
+    page_obj = paginate(request, qs.order_by("-created_at", "-id"), per_page=50)
 
     job_types = list(qs.values_list("type", flat=True).distinct()[:30])
     job_type_options = [(t, t) for t in sorted(set(job_types))]
@@ -186,7 +186,10 @@ def provider_edit(request, pk):
         p.save()
 
         if action == "save_and_ping":
-            model = request.POST.get("ping_model", "").strip() or "gpt-3.5-turbo"
+            model = (p.default_model or "").strip()
+            if not model:
+                messages.error(request, "Укажите «Модель по умолчанию» - пинг выполняется с ней")
+                return redirect("ai:provider_edit", pk=p.pk)
             res = llm_chat(
                 base_url=p.base_url,
                 api_key=p.get_api_key(),
@@ -454,6 +457,12 @@ STANDARD_PROFILES = [
 ]
 
 
+# задачи для автоматической обработки потока, из интерфейса не вызываются
+UNUSED_TASKS = {"classify_event", "score_anomaly"}
+for _t in STANDARD_PROFILES:
+    _t["used"] = _t["task_kind"] not in UNUSED_TASKS
+
+
 @login_required
 @require_perm("manage_ai")
 def profiles_wizard(request):
@@ -519,6 +528,9 @@ def bindings_list(request):
         qs = qs.filter(organization_id__in=f["organization"])
 
     page_obj = paginate(request, qs, per_page=50)
+    bindings = list(page_obj.object_list)
+    for b in bindings:
+        b.usage_text, b.usage_url = _binding_usage(b)
 
     # Покрытие задач платформы — только если выбрана конкретная организация
     task_coverage = []
@@ -530,18 +542,19 @@ def bindings_list(request):
                 enabled=True).select_related("profile"):
             covered[b.task_kind] = b.profile.name
         for key, label in AIProfile.TaskKind.choices:
-            if key == "generic":
+            if key == "generic" or key in UNUSED_TASKS:
                 continue
             task_coverage.append({
                 "task_kind": key,
                 "label": label,
                 "ok": key in covered,
                 "profile": covered.get(key, ""),
+                "usage": TASK_USAGE.get(key, ("", ""))[0],
             })
 
     return render(request, "ai/bindings.html", {
         "page_obj":      page_obj,
-        "bindings":      page_obj.object_list,
+        "bindings":      bindings,
         "filters":       f,
         "scopes":        AIProfileBinding.Scope.choices,
         "task_kinds":    AIProfile.TaskKind.choices,
@@ -661,3 +674,34 @@ def binding_delete(request, pk):
     b.delete()
     messages.success(request, "Привязка удалена")
     return redirect("ai:bindings")
+
+
+@login_required
+@require_perm("view_ai")
+def ai_job_status(request, pk):
+    """Состояние задания для блока «Анализ ИИ» (опрос без перезагрузки)."""
+    from django.http import JsonResponse
+    from .panel import job_dict
+    job = get_object_or_404(scoped(AIJob, request).select_related("profile"), pk=pk)
+    return JsonResponse(job_dict(job))
+
+
+# Где в интерфейсе запускается задача (подсказки на вкладке «Привязки»)
+TASK_USAGE = {
+    "summarize_incident": ("Карточка инцидента → «Сводка инцидента»", "/incidents/"),
+    "triage_suggest": ("Карточки оповещения и инцидента → «План реагирования»", "/alerts/"),
+    "classify_alert": ("Карточка оповещения → «Классифицировать оповещение»", "/alerts/"),
+    "enrich_event": ("Карточка события → «Объяснить событие»", "/events/"),
+    "classify_event": ("Из интерфейса не вызывается, привязку можно выключить", ""),
+    "score_anomaly": ("Из интерфейса не вызывается, привязку можно выключить", ""),
+    "generic": ("Не используется", ""),
+}
+
+
+def _binding_usage(b):
+    if b.scope == "source":
+        return ("Карточка события этого источника → «Объяснить событие»",
+                f"/events/?source_id={b.source_id}")
+    if b.scope == "organization_default":
+        return ("Все кнопки ИИ, у задачи которых нет своей привязки", "")
+    return TASK_USAGE.get(b.task_kind, ("", ""))

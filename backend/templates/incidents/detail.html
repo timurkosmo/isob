@@ -36,14 +36,6 @@
       <a href="{% url 'incidents:edit' incident.pk %}"
          class="px-3 py-1.5 rounded border border-slate-300 text-sm">Редактировать</a>
     {% endif %}
-    {% if can_ai %}
-      <form method="post" action="{% url 'incidents:ai_summary' incident.pk %}" class="inline">{% csrf_token %}
-        <button class="px-3 py-1.5 rounded border border-slate-300 text-sm">Запросить сводку ИИ</button>
-      </form>
-      <form method="post" action="{% url 'incidents:ai_triage' incident.pk %}" class="inline">{% csrf_token %}
-        <button class="px-3 py-1.5 rounded border border-slate-300 text-sm">План реагирования</button>
-      </form>
-    {% endif %}
   </div>
 </div>
 
@@ -57,6 +49,7 @@
       <div class="text-sm whitespace-pre-wrap">{{ incident.description }}</div>
     </section>
     {% endif %}
+    {% include "partials/ai_panel.html" %}
 
     <section class="bg-white border border-slate-200 rounded p-4">
       <h2 class="font-semibold mb-2 text-sm">Связанные оповещения ({{ linked_alerts_map|length }})</h2>
@@ -244,26 +237,7 @@
       {% endif %}
     </section>
 
-    {% if ai_jobs %}
-    <section class="bg-white border border-slate-200 rounded p-4">
-      <h2 class="font-semibold mb-2 text-sm">ИИ-задания</h2>
-      <table class="w-full text-sm">
-        <thead class="text-left text-slate-500 text-xs">
-          <tr><th class="py-1">Создано</th><th>Тип</th><th>Статус</th><th>Длительность</th></tr>
-        </thead>
-        <tbody>
-        {% for j in ai_jobs %}
-          <tr class="border-t border-slate-100">
-            <td class="py-1"><a href="{% url 'ai:job_detail' j.pk %}" class="text-blue-700 hover:underline">{{ j.created_at|date:"d.m H:i:s" }}</a></td>
-            <td>{{ j.type }}</td>
-            <td>{{ j.get_status_display }}</td>
-            <td>{% if j.duration_ms %}{{ j.duration_ms }} мс{% else %}—{% endif %}</td>
-          </tr>
-        {% endfor %}
-        </tbody>
-      </table>
-    </section>
-    {% endif %}
+    
   </div>
 
   <div class="space-y-4">

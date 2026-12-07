@@ -49,7 +49,7 @@ class EventStore:
         where, params = self._build_where(organization_ids, filters)
         rows_sql = (f"SELECT id, ts, organization_id, asset_id, source_id, data "
                     f"FROM raw_events WHERE {where} "
-                    f"ORDER BY ts DESC LIMIT %s OFFSET %s")
+                    f"ORDER BY ts DESC, id DESC LIMIT %s OFFSET %s")
         count_sql = f"SELECT count(*) FROM raw_events WHERE {where}"
 
         with connection.cursor() as cur:
@@ -139,6 +139,12 @@ class EventStore:
         if filters.get("path"):
             where.append("data->'url'->>'path' ILIKE %s")
             params.append(f"%{filters['path']}%")
+        if filters.get("user"):
+            where.append("data->'user'->>'name' = %s"); params.append(filters["user"])
+        o = _as_list(filters.get("outcome"))
+        if o:
+            where.append("data->'event'->>'outcome' = ANY(%s)")
+            params.append(list(o))
         if filters.get("q"):
             where.append("data::text ILIKE %s"); params.append(f"%{filters['q']}%")
         return " AND ".join(where), params

@@ -1,35 +1,68 @@
 {% extends "base.html" %}{% load siem_nav %}
 {% block title %}Событие #{{ event.id }}{% endblock %}
 {% block content %}
+{% has_perm "view_ai" as can_ai %}
+{% with d=event.data ev=event.data.event %}
 <a href="{% url 'events:list' %}" class="text-sm text-slate-500 hover:underline">← к поиску</a>
-<h1 class="text-xl font-semibold mt-2 mb-4">Событие #{{ event.id }}</h1>
+<div class="flex items-start justify-between mt-2 mb-4 gap-3">
+  <h1 class="text-xl font-semibold">Событие #{{ event.id }}</h1>
+  <div class="flex gap-2 text-sm">
+    {% if d.source.ip %}
+      <a href="{% url 'events:list' %}?ip={{ d.source.ip|urlencode }}&range=7d"
+         class="px-3 py-1.5 rounded border border-slate-300">Все события с этого IP</a>
+    {% endif %}
+    {% if asset %}
+      <a href="{% url 'events:list' %}?asset_id={{ asset.pk }}&range=24h"
+         class="px-3 py-1.5 rounded border border-slate-300">Все события актива</a>
+    {% endif %}
+  </div>
+</div>
 
 <div class="bg-white border border-slate-200 rounded p-4 text-sm grid grid-cols-2 gap-3 mb-4">
   <div><span class="text-slate-500">Время:</span> {{ event.ts|date:"d.m.Y H:i:s" }}</div>
   <div><span class="text-slate-500">Актив:</span>
-    {% if asset %}
-      <a href="{% url 'assets:detail' asset.pk %}" class="text-blue-700 hover:underline">{{ asset.name }}</a>
-    {% else %}—{% endif %}
-  </div>
+    {% if asset %}<a href="{% url 'assets:detail' asset.pk %}" class="text-blue-700 hover:underline">{{ asset.name }}</a>{% else %}—{% endif %}</div>
   <div><span class="text-slate-500">Источник:</span>
-    {% if source %}
-      <a href="{% url 'sources:detail' source.pk %}" class="text-blue-700 hover:underline">{{ source.name }}</a>
-    {% else %}—{% endif %}
-  </div>
+    {% if source %}<a href="{% url 'sources:detail' source.pk %}" class="text-blue-700 hover:underline">{{ source.name }}</a>{% else %}—{% endif %}</div>
+  <div><span class="text-slate-500">Интеграция:</span>
+    {% if integration %}<a href="{% url 'integrations:detail' integration.pk %}" class="text-blue-700 hover:underline">{{ integration.name }}</a>{% else %}—{% endif %}</div>
+  <div><span class="text-slate-500">Категория / действие:</span>
+    {{ ev.category|default:"—" }}{% if ev.action %} / {{ ev.action }}{% endif %}</div>
+  <div><span class="text-slate-500">Результат:</span>
+    {% if ev.outcome == 'failure' %}<span class="px-1.5 py-0.5 rounded bg-red-100 text-red-800 text-xs">failure</span>
+    {% elif ev.outcome == 'success' %}<span class="px-1.5 py-0.5 rounded bg-green-100 text-green-800 text-xs">success</span>
+    {% else %}{{ ev.outcome|default:"—" }}{% endif %}</div>
   <div><span class="text-slate-500">IP:</span>
-    <span class="font-mono">{{ event.data.source.ip|default:"—" }}</span>{% if event.data.source.ip %} {% include "partials/copy_button.html" with value=event.data.source.ip %}{% endif %}</div>
-  <div><span class="text-slate-500">Страна:</span>
-    {{ event.data.source.geo.country_iso_code|default:"—" }}</div>
-  <div><span class="text-slate-500">Метод:</span>
-    {{ event.data.http.request.method|default:"—" }}</div>
-  <div><span class="text-slate-500">Статус:</span>
-    {{ event.data.http.response.status_code|default:"—" }}</div>
-  <div><span class="text-slate-500">User-Agent:</span>
-    <span class="font-mono text-xs">{{ event.data.user_agent.original|default:"—" }}</span></div>
+    <span class="font-mono">{{ d.source.ip|default:"—" }}</span>{% if d.source.ip %} {% include "partials/copy_button.html" with value=d.source.ip %}{% endif %}</div>
+  <div><span class="text-slate-500">Пользователь:</span>
+    <span class="font-mono">{{ d.user.name|default:"—" }}</span>{% if d.user.target.name %} → <span class="font-mono">{{ d.user.target.name }}</span>{% endif %}</div>
+  <div><span class="text-slate-500">Хост:</span> {% firstof d.host.name d.syslog.host "—" %}</div>
+  <div><span class="text-slate-500">Страна:</span> {{ d.source.geo.country_iso_code|default:"—" }}</div>
+  {% if d.http %}
+  <div><span class="text-slate-500">Метод:</span> {{ d.http.request.method|default:"—" }}</div>
+  <div><span class="text-slate-500">HTTP-статус:</span> {{ d.http.response.status_code|default:"—" }}</div>
   <div class="col-span-2"><span class="text-slate-500">Путь:</span>
-    <span class="font-mono text-xs">{{ event.data.url.path|default:"—" }}</span>{% if event.data.url.path %} {% include "partials/copy_button.html" with value=event.data.url.path %}{% endif %}</div>
+    <span class="font-mono text-xs">{% firstof d.url.full d.url.path "—" %}</span>{% if d.url.path %} {% include "partials/copy_button.html" with value=d.url.path %}{% endif %}</div>
+  <div class="col-span-2"><span class="text-slate-500">User-Agent:</span>
+    <span class="font-mono text-xs">{{ d.user_agent.original|default:"—" }}</span></div>
+  {% endif %}
+  {% if d.process.command_line %}
+  <div class="col-span-2"><span class="text-slate-500">Команда:</span>
+    <span class="font-mono text-xs">{{ d.process.command_line }}</span></div>
+  {% endif %}
+  {% if d.message %}
+  <div class="col-span-2"><span class="text-slate-500">Сообщение:</span>
+    <span class="font-mono text-xs">{{ d.message }}</span></div>
+  {% endif %}
+  {% if d.raw %}
+  <div class="col-span-2"><span class="text-slate-500">Исходная строка:</span>
+    <div class="font-mono text-xs bg-slate-50 border border-slate-100 rounded p-2 mt-1 break-all">{{ d.raw }}</div></div>
+  {% endif %}
 </div>
 
+{% include "partials/ai_panel.html" %}
+
 <h2 class="font-semibold mb-2">Полное содержимое</h2>
-<pre class="bg-slate-900 text-slate-100 rounded p-4 text-xs overflow-x-auto">{{ event.data|pprint }}</pre>
+<pre class="bg-slate-900 text-slate-100 rounded p-4 text-xs overflow-x-auto">{{ d|pprint }}</pre>
+{% endwith %}
 {% endblock %}

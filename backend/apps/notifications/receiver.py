@@ -19,7 +19,7 @@ def echo(request):
     """Принимает POST, логирует заголовки и тело, отвечает echo-ответом.
 
     Используется для тестирования исходящих webhook-ов ИСОБ:
-    в канале указать URL https://webhooks.siem.vis.center/webhooks/echo/
+    в канале указать URL https://siem.vis.center/webhooks/echo/
     и смотреть результат в журнале отправок.
     """
     try:

@@ -51,7 +51,7 @@ def _compute(org_ids):
         "incidents_open": Incident.objects.filter(organization_id__in=org_ids)
                                   .exclude(status__in=["closed", "false"]).count(),
         "integrations_problem": Integration.objects.filter(organization_id__in=org_ids)
-                                           .exclude(state="ok").count(),
+                                           .exclude(state="ok").exclude(asset__status="disabled").count(),
         "ai_fail": AIJob.objects.filter(
             organization_id__in=org_ids, status="fail",
             created_at__gte=timezone.now() - timedelta(hours=24)).count(),
@@ -90,7 +90,7 @@ def topbar_alerts(request):
         return {"topbar_alerts": [], "topbar_alerts_total": 0}
     try:
         items = list(attention_alerts(org_ids).select_related("rule")
-                     .order_by("-created_at")[:5])
+                     .order_by("-created_at", "-id")[:5])
     except Exception:
         items = []
     return {"topbar_alerts": items,

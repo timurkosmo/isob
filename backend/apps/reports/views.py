@@ -31,7 +31,7 @@ def report_list(request):
     from siem_core.pagination import paginate
     qs = (scoped(Report, request)
           .select_related("author", "organization")
-          .order_by("-created_at"))
+          .order_by("-created_at", "-id"))
     f = {
         "template":     request.GET.getlist("template"),
         "status":       request.GET.getlist("status"),

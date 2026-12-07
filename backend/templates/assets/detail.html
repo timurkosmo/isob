@@ -2,9 +2,19 @@
 {% block title %}{{ asset.name }}{% endblock %}
 {% block content %}
 {% has_perm "manage_sources" as can_add %}
+{% has_perm "manage_assets" as can_manage_assets %}
 
 <a href="{% url 'assets:list' %}" class="text-sm text-slate-500 hover:underline">← к активам</a>
-<h1 class="text-xl font-semibold mt-2 mb-4">{{ asset.name }}</h1>
+<div class="flex items-center gap-3 mt-2 mb-4">
+  <h1 class="text-xl font-semibold">{{ asset.name }}</h1>
+  {% asset_status_badge asset.status %}
+</div>
+
+{% if asset.status == 'disabled' %}
+<div class="bg-red-50 border border-red-200 rounded p-3 text-sm text-red-800 mb-4">
+  Актив отключён. Его интеграции выключены, события не принимаются (HTTP-приём отвечает <code>403</code>). Токены сохранены: при включении актива интеграции, выключенные вместе с ним, включатся автоматически.
+</div>
+{% endif %}
 
 <div class="grid grid-cols-3 gap-4">
   <section class="col-span-2 space-y-4">
@@ -17,7 +27,7 @@
         {% if asset.group %}{{ asset.group.name }}{% else %}—{% endif %}</div>
       <div><span class="text-slate-500">Владелец:</span> {{ asset.owner|default:"—" }}</div>
       <div class="col-span-2"><span class="text-slate-500">Домены:</span>
-        <span class="font-mono text-xs">{{ asset.domains|join:", " }}</span></div>
+        <span class="font-mono text-xs">{{ asset.domains|join:", "|default:"—" }}</span></div>
       {% if asset.tags %}
       <div class="col-span-2"><span class="text-slate-500">Теги:</span>
         {% for t in asset.tags %}
@@ -32,7 +42,7 @@
       {% endif %}
     </div>
 
-    <section class="bg-white border border-slate-200 rounded p-4">
+    <section id="integrations" class="bg-white border border-slate-200 rounded p-4">
       <div class="flex items-center justify-between mb-3">
         <h2 class="font-semibold text-sm">Интеграции ({{ integrations.count }})</h2>
         {% if can_add %}
@@ -53,14 +63,13 @@
           <tr class="border-t border-slate-100">
             <td class="py-1.5">
               <a href="{% url 'integrations:detail' i.pk %}" class="text-blue-700 hover:underline">{{ i.name }}</a>
+              {% if not i.enabled %}<span class="ml-1 px-1.5 py-0.5 rounded bg-slate-100 text-slate-500 text-xs">выключена{% if i.disabled_by_asset %} вместе с активом{% endif %}</span>{% endif %}
             </td>
             <td>
               <a href="{% url 'sources:detail' i.source.pk %}" class="text-blue-700 hover:underline">{{ i.source.name }}</a>
             </td>
             <td class="text-xs">{{ i.get_transport_display }}</td>
-            <td>
-              {% state_badge i.state %}
-            </td>
+            <td>{% state_badge i.state %}</td>
             <td>{{ i.eps }}</td>
             <td class="text-xs">{{ i.last_event_at|date:"d.m H:i:s"|default:"—" }}</td>
           </tr>
@@ -88,9 +97,7 @@
               <a href="{% url 'alerts:detail' a.pk %}" class="text-blue-700 hover:underline">{{ a.created_at|date:"d.m H:i:s" }}</a>
             </td>
             <td>{{ a.rule.name|default:"—" }}</td>
-            <td>
-              {% severity_badge a.severity short=True %}
-            </td>
+            <td>{% severity_badge a.severity short=True %}</td>
             <td class="font-mono text-xs">{{ a.subject_ip|default:a.subject_user|default:"—" }}</td>
           </tr>
         {% endfor %}
@@ -101,9 +108,41 @@
   </section>
 
   <aside class="space-y-4">
+    {% if can_manage_assets %}
+    <div class="bg-white border border-slate-200 rounded p-4 text-sm"
+         x-data='{ original: "{{ asset.status }}", current: "{{ asset.status }}" }'>
+      <div class="text-xs text-slate-500 mb-2">Статус актива</div>
+      <form method="post" action="{% url 'assets:set_status' asset.pk %}" class="flex gap-2"
+            @submit="if (current === 'disabled' && !confirm('Отключить актив? Его интеграции будут выключены, события перестанут приниматься.')) $event.preventDefault()">
+        {% csrf_token %}
+        <select name="status" x-model="current"
+                class="flex-1 px-2 py-1 border border-slate-200 rounded text-sm">
+          {% for key, label in statuses %}
+            <option value="{{ key }}" {% if asset.status == key %}selected{% endif %}>{{ label }}</option>
+          {% endfor %}
+        </select>
+        <button :disabled="current === original"
+                :class="current !== original ? 'bg-slate-900 text-white hover:bg-slate-800' : 'bg-slate-200 text-slate-400 cursor-not-allowed'"
+                class="px-3 py-1 rounded text-xs">Применить</button>
+      </form>
+
+      <form method="post" action="{% url 'assets:set_status' asset.pk %}" class="mt-2"
+            {% if asset.status != 'disabled' %}onsubmit="return confirm('Отключить актив? Его интеграции будут выключены, события перестанут приниматься.')"{% endif %}>
+        {% csrf_token %}
+        {% if asset.status == 'disabled' %}
+          <input type="hidden" name="status" value="confirmed">
+          <button class="w-full px-3 py-1.5 rounded border border-green-300 text-green-700 text-xs hover:bg-green-50">Включить актив</button>
+        {% else %}
+          <input type="hidden" name="status" value="disabled">
+          <button class="w-full px-3 py-1.5 rounded border border-red-300 text-red-700 text-xs hover:bg-red-50">Отключить актив</button>
+        {% endif %}
+      </form>
+    </div>
+    {% endif %}
+
     <div class="bg-white border border-slate-200 rounded p-4 text-sm">
       <div class="text-xs text-slate-500 mb-1">События за 24 часа</div>
-      <div class="text-2xl font-semibold">{{ events_24h }}</div>
+      <a href="/events/?asset_id={{ asset.pk }}&range=24h" class="text-2xl font-semibold text-blue-700 hover:underline" title="Открыть события">{{ events_24h }}</a>
     </div>
     <div class="bg-white border border-slate-200 rounded p-4 text-sm">
       <div class="text-xs text-slate-500 mb-1">Оповещения в активе</div>

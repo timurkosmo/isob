@@ -10,6 +10,7 @@ from django.shortcuts import render, get_object_or_404, redirect
 from django.views.decorators.http import require_POST
 from django.utils import timezone
 
+from apps.ai.panel import ai_panel
 from apps.tenancy.permissions import require_perm
 from apps.tenancy.scoping import scoped
 from apps.accounts.models import User, Membership
@@ -77,7 +78,7 @@ def incidents_list(request):
     if sort not in allowed_sort:
         sort = "-created_at"
     f["sort"] = sort
-    page_obj = paginate(request, qs.order_by(sort), per_page=50)
+    page_obj = paginate(request, qs.order_by(sort, "-id"), per_page=50)
     return render(request, "incidents/list.html", {
         "incident_stats": incident_stats,
         "status_breakdown": status_breakdown,
@@ -130,7 +131,7 @@ def incident_detail(request, pk):
     # Таймлайн по убыванию времени
     timeline = (inc.timeline
                 .select_related("author")
-                .order_by("-occurred_at"))
+                .order_by("-occurred_at", "-id"))
 
     # Привязанные оповещения — через payload записей таймлайна kind=alert
     alert_ids = [t.payload.get("alert_id") for t in timeline
@@ -150,7 +151,7 @@ def incident_detail(request, pk):
     linkable_alerts = list(Alert.objects.for_org(inc.organization)
                                      .exclude(id__in=alert_ids)
                                      .select_related("rule")
-                                     .order_by("-created_at")[:200])
+                                     .order_by("-created_at", "-id")[:200])
 
     SEV_RU = {"critical":"Крит.","high":"Высок.","medium":"Средн.","low":"Низк."}
     linkable_alerts_json = json.dumps([{
@@ -163,11 +164,9 @@ def incident_detail(request, pk):
     } for a in linkable_alerts], ensure_ascii=False)
 
     # AI-задания по этому инциденту
-    ai_jobs = AIJob.objects.filter(organization=inc.organization,
-                                   object_type="incident",
-                                   object_id=inc.id).order_by("-created_at")[:5]
 
     return render(request, "incidents/detail.html", {
+        **ai_panel(request, inc.organization_id, "incident", inc.id),
         "incident":        inc,
         "timeline":        timeline,
         "linked_alerts_map": linked_alerts_map,
@@ -175,7 +174,6 @@ def incident_detail(request, pk):
         "members":         members,
         "linkable_alerts": linkable_alerts,
         "linkable_alerts_json": linkable_alerts_json,
-        "ai_jobs":         ai_jobs,
         "statuses":        Incident.Status.choices,
         "priorities":      Incident.Priority.choices,
     })
@@ -486,39 +484,7 @@ def incident_reopen(request, pk):
 @require_perm("view_ai")
 @require_POST
 def incident_ai_summary(request, pk):
-    inc = get_object_or_404(scoped(Incident, request), pk=pk)
-    _switch_org_if_needed(request, inc)
-
-    from apps.alerts.models import Alert
-    from apps.ai.resolver import resolve_profile
-    from apps.ai.models import AIProfile
-
-    alert_ids = list(inc.timeline.filter(kind="alert")
-                        .values_list("payload__alert_id", flat=True))
-    alert_ids = [a for a in alert_ids if a]
-
-    profile = resolve_profile(inc.organization,
-                              AIProfile.TaskKind.SUMMARIZE_INCIDENT)
-    if profile is None:
-        messages.error(request,
-            "Не настроен ИИ-профиль для задачи «Сводка инцидента». "
-            "Откройте раздел «ИИ-аналитика → Профили».")
-        return redirect("incidents:detail", pk=inc.pk)
-
-    AIJob.objects.create(
-        organization=inc.organization,
-        type="summarize_incident",
-        object_type="incident",
-        object_id=inc.id,
-        status=AIJob.Status.QUEUED,
-        profile=profile,
-        payload={"incident_id": inc.id, "alert_ids": alert_ids},
-    )
-    _log(inc, TimelineEntry.Kind.AI, request.user,
-         {"text": f"Запущено задание на сводку через профиль «{profile.name}»"})
-    messages.success(request,
-        f"Сводка поставлена в очередь (профиль: {profile.name})")
-    return redirect("incidents:detail", pk=inc.pk)
+    return _incident_ai(request, pk, "summarize_incident")
 
 
 # ---------- создание из оповещения ----------
@@ -609,28 +575,23 @@ def _severity_from_priority(priority):
 @require_perm("view_ai")
 @require_POST
 def incident_ai_triage(request, pk):
+    return _incident_ai(request, pk, "triage_suggest")
+
+
+def _incident_ai(request, pk, task):
+    from apps.ai.enqueue import enqueue
+    from apps.ai.panel import ai_response, TASK_LABELS
     inc = get_object_or_404(scoped(Incident, request), pk=pk)
-    _switch_org_if_needed(request, inc)
-
-    from apps.ai.enqueue import enqueue as _ai_enqueue
-    from apps.ai.models import AIProfile as _AIProfile
-
-    job, err = _ai_enqueue(
-        organization=inc.organization,
-        task_kind=_AIProfile.TaskKind.TRIAGE_SUGGEST,
-        object_type="incident",
-        object_id=inc.id,
-        payload={"incident_id": inc.id},
-    )
-    if err:
-        messages.error(request, err)
-    else:
+    payload = {"incident_id": inc.id}
+    if task == "summarize_incident":
+        payload["alert_ids"] = [a for a in inc.timeline.filter(kind="alert")
+                                .values_list("payload__alert_id", flat=True) if a]
+    job, err = enqueue(organization=inc.organization, task_kind=task,
+                       object_type="incident", object_id=inc.id, payload=payload)
+    if job and not err:
         _log(inc, TimelineEntry.Kind.AI, request.user,
-             {"text": f"Запущена подсказка реагирования через профиль «{job.profile.name}»"})
-        messages.success(request,
-            f"Подсказка поставлена в очередь (профиль: {job.profile.name})")
-    return redirect("incidents:detail", pk=inc.pk)
-
+             {"text": f"Запущено задание «{TASK_LABELS.get(task, task)}» через профиль «{job.profile.name}»"})
+    return ai_response(request, job, err, f"/incidents/{inc.pk}/")
 
 
 @login_required
@@ -639,14 +600,14 @@ def incident_print(request, pk):
           .select_related("organization", "assignee")
           .prefetch_related("assets", "timeline"))
     inc = get_object_or_404(qs, pk=pk)
-    timeline = inc.timeline.select_related("author").order_by("-occurred_at")
+    timeline = inc.timeline.select_related("author").order_by("-occurred_at", "-id")
 
     alert_ids = [t.payload.get("alert_id") for t in timeline
                  if t.kind == "alert" and t.payload.get("alert_id")]
     linked_alerts = (Alert.objects.filter(id__in=alert_ids,
                                            organization=inc.organization)
                                    .select_related("rule")
-                                   .order_by("-created_at"))
+                                   .order_by("-created_at", "-id"))
 
     return render(request, "incidents/print.html", {
         "incident": inc,
@@ -663,7 +624,7 @@ from siem_core.exports import dispatch_export
 @login_required
 def incidents_export(request):
     qs, _ = _incidents_filtered(request)
-    qs = qs.order_by("-created_at")[:50000]
+    qs = qs.order_by("-created_at", "-id")[:50000]
 
     headers = ["Номер", "Название", "Статус", "Приоритет",
                "Категория", "Ответственный", "Активы",

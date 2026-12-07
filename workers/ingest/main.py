@@ -77,7 +77,9 @@ def lookup_token(token: str):
                 SELECT i.organization_id, i.asset_id, i.source_id, s.kind
                   FROM integrations_integration i
                   JOIN sources_source s ON s.id = i.source_id
+                  JOIN assets_asset a ON a.id = i.asset_id
                  WHERE i.token = %s AND i.enabled = TRUE
+                   AND a.status <> 'disabled'
                  LIMIT 1
             """, [token])
             row = cur.fetchone()

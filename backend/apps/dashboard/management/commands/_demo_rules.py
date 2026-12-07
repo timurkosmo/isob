@@ -291,26 +291,6 @@ level: medium
 """,
     },
     {
-        "slug": "new-asset-observed",
-        "name": "Обнаружен новый актив",
-        "severity": "low",
-        "kind": "simple",
-        "attack": [],
-        "owasp": [],
-        "description": (
-            "В нормализованных событиях встретился ранее неизвестный хост, "
-            "домен или учётная запись. Создаётся актив со статусом «Обнаружен», "
-            "его нужно подтвердить в разделе «Активы»."
-        ),
-        "sigma": """title: New asset observed
-id: 00000000-0000-0000-0000-000000000012
-logsource: {}
-detection:
-  condition: asset.status = 'observed'
-level: low
-""",
-    },
-    {
         "slug": "ldap-fail-burst",
         "name": "Серия ошибок LDAP-аутентификации",
         "severity": "high",

@@ -34,3 +34,17 @@ def severity_badge(value, short=False):
 def state_badge(value):
     cls, label = STATE.get(value, STATE["error"])
     return format_html('<span class="px-2 py-0.5 rounded {} text-xs">{}</span>', cls, label)
+
+
+ASSET_STATUS = {
+    "confirmed": ("bg-green-100 text-green-800", "Подтверждён"),
+    "observed":  ("bg-blue-100 text-blue-800",   "Обнаружен"),
+    "ignored":   ("bg-slate-100 text-slate-600", "Игнор"),
+    "disabled":  ("bg-red-100 text-red-700",     "Отключён"),
+}
+
+
+@register.simple_tag
+def asset_status_badge(value):
+    cls, label = ASSET_STATUS.get(value, ASSET_STATUS["ignored"])
+    return format_html('<span class="px-2 py-0.5 rounded {} text-xs">{}</span>', cls, label)

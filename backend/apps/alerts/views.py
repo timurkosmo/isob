@@ -9,11 +9,27 @@ from django.shortcuts import render, redirect, get_object_or_404
 from django.utils import timezone
 from django.views.decorators.http import require_POST
 
+from apps.ai.panel import ai_panel
 from apps.tenancy.permissions import require_perm
 from apps.tenancy.scoping import scoped
 from siem_core.pagination import paginate
 from siem_core.time_range import parse as parse_time_range
 from .models import Alert
+
+
+def _events_url(a):
+    """События, на основании которых сработало правило: тот же IP и актив,
+    за час до срабатывания и 5 минут после."""
+    from urllib.parse import urlencode
+    t = int(a.created_at.timestamp() * 1000)
+    q = {"range": "custom", "from_ms": t - 3_600_000, "to_ms": t + 300_000}
+    if a.subject_ip:
+        q["ip"] = str(a.subject_ip)
+    elif a.subject_user:
+        q["user"] = a.subject_user
+    if a.asset_id:
+        q["asset_id"] = a.asset_id
+    return "/events/?" + urlencode(q)
 
 
 def _alerts_filtered(request):
@@ -56,12 +72,12 @@ def alert_list(request):
                         .annotate(cnt=Count("id"),
                                    last=Max("created_at"),
                                    first=Min("created_at"))
-                        .order_by("-last"))
+                        .order_by("-last", "rule_id", "subject_ip", "asset_id"))
         page_obj = paginate(request, grouped_qs, per_page=50)
         alerts = list(page_obj.object_list)
         # Пропускаем блок логов уведомлений для группировки
     else:
-        page_obj = paginate(request, qs.order_by(sort), per_page=50)
+        page_obj = paginate(request, qs.order_by(sort, "-id"), per_page=50)
         alerts = list(page_obj.object_list)
 
     # Для каждого alert подгружаем уведомления (только в обычном режиме)
@@ -71,7 +87,7 @@ def alert_list(request):
         logs = (NotificationLog.objects
                 .filter(object_type="alert", object_id__in=alert_ids)
                 .select_related("channel")
-                .order_by("-created_at"))
+                .order_by("-created_at", "-id"))
         log_map = {}
         for l in logs:
             log_map.setdefault(l.object_id, []).append(l)
@@ -98,20 +114,14 @@ def alert_detail(request, pk):
     logs = (NotificationLog.objects
             .filter(object_type="alert", object_id=str(a.id))
             .select_related("channel")
-            .order_by("-created_at"))
-
-    from apps.ai.models import AIJob
-    ai_jobs = (AIJob.objects
-               .filter(organization=a.organization,
-                       object_type="alert", object_id=a.id)
-               .select_related("profile")
-               .order_by("-created_at")[:10])
+            .order_by("-created_at", "-id"))
 
     return render(request, "alerts/detail.html", {
+        **ai_panel(request, a.organization_id, "alert", a.id),
+        "events_url":  _events_url(a),
         "alert":     a,
         "statuses":  Alert.Status.choices,
         "sent_logs": logs,
-        "ai_jobs":   ai_jobs,
     })
 
 
@@ -165,7 +175,7 @@ def notifications_logs(request):
     if sort not in allowed_sort:
         sort = "-created_at"
     f["sort"] = sort
-    page_obj = paginate(request, qs.order_by(sort), per_page=50)
+    page_obj = paginate(request, qs.order_by(sort, "-id"), per_page=50)
     channels = (Channel.objects.for_org(request.organization).order_by("name")
                 if not request.all_orgs and request.organization else [])
     channel_options = [(str(c.id), c.name) for c in channels]
@@ -190,49 +200,28 @@ def notifications_log_detail(request, pk):
 # ---------- ИИ-действия ----------
 
 from apps.ai.enqueue import enqueue as _ai_enqueue
-from apps.ai.models import AIProfile as _AIProfile
+from apps.ai.panel import ai_response as _ai_response
+
+
+def _alert_ai(request, pk, task):
+    a = get_object_or_404(scoped(Alert, request).select_related("organization"), pk=pk)
+    job, err = _ai_enqueue(organization=a.organization, task_kind=task,
+                           object_type="alert", object_id=a.id, payload={"alert_id": a.id})
+    return _ai_response(request, job, err, f"/alerts/{a.pk}/")
 
 
 @login_required
+@require_perm("view_ai")
 @require_POST
 def alert_ai_classify(request, pk):
-    a = get_object_or_404(scoped(Alert, request).select_related("organization"), pk=pk)
-    job, err = _ai_enqueue(
-        organization=a.organization,
-        task_kind=_AIProfile.TaskKind.CLASSIFY_ALERT,
-        object_type="alert",
-        object_id=a.id,
-        payload={"alert_id": a.id},
-    )
-    if err:
-        messages.error(request, err)
-    else:
-        messages.success(request,
-            f"Задание на классификацию поставлено (профиль: {job.profile.name})")
-    return redirect("alerts:detail", pk=a.pk)
+    return _alert_ai(request, pk, "classify_alert")
 
 
 @login_required
+@require_perm("view_ai")
 @require_POST
 def alert_ai_triage(request, pk):
-    a = get_object_or_404(scoped(Alert, request).select_related("organization"), pk=pk)
-    job, err = _ai_enqueue(
-        organization=a.organization,
-        task_kind=_AIProfile.TaskKind.TRIAGE_SUGGEST,
-        object_type="alert",
-        object_id=a.id,
-        payload={"alert_id": a.id},
-    )
-    if err:
-        messages.error(request, err)
-    else:
-        messages.success(request,
-            f"Задание на подсказку реагирования поставлено (профиль: {job.profile.name})")
-    return redirect("alerts:detail", pk=a.pk)
-
-
-
-
+    return _alert_ai(request, pk, "triage_suggest")
 
 
 from siem_core.exports import dispatch_export
@@ -241,7 +230,7 @@ from siem_core.exports import dispatch_export
 @login_required
 def alerts_export(request):
     qs, _ = _alerts_filtered(request)
-    qs = qs.order_by("-created_at")[:50000]
+    qs = qs.order_by("-created_at", "-id")[:50000]
 
     headers = ["Время", "Организация", "Критичность", "Статус",
                "Правило", "Актив", "IP", "Пользователь",

@@ -141,6 +141,7 @@ class BaseLoader:
             rule.attack_techniques = attack or []
             rule.owasp = owasp or []
             rule.sigma_yaml = yaml_text
+            rule.exec_status = ""
             rule.save()
             RuleVersion.objects.create(
                 rule=rule, version=rule.version,

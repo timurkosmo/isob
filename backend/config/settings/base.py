@@ -207,3 +207,12 @@ AI_ENCRYPTION_KEY = os.environ.get("AI_ENCRYPTION_KEY", "")
 
 # Адрес интерфейса для ссылок в уведомлениях
 ISOB_BASE_URL = os.environ.get("ISOB_BASE_URL", "https://siem.vis.center")
+
+# Адрес приёма событий в примерах на карточке интеграции.
+# Все пути на одном домене: /ingest/, /api/, /webhooks/.
+ISOB_INGEST_URL = os.environ.get("ISOB_INGEST_URL", ISOB_BASE_URL).rstrip("/")
+# Ограничение нагрузки на модели ИИ
+# Повторное такое же задание по тому же объекту не создаётся N минут (0 - без ограничения)
+AI_DEDUP_MINUTES = int(os.environ.get("AI_DEDUP_MINUTES") or 10)
+# Не больше N заданий в час на организацию (0 - без ограничения)
+AI_JOBS_PER_HOUR = int(os.environ.get("AI_JOBS_PER_HOUR") or 60)

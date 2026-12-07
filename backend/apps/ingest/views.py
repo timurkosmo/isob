@@ -2,7 +2,11 @@
 # Разработано в ООО "ВИС центр" (https://vis.center) - ИТ-интегратор.
 # Все права защищены.
 
-"""Эндпойнты приёма событий. Токен — от Integration."""
+"""Эндпойнты приёма событий. Токен - от Integration.
+
+401 - токен неизвестен. 403 - интеграция выключена или актив отключён:
+агент в этом случае пропускает строки, а не копит их.
+"""
 import json
 import logging
 
@@ -20,23 +24,34 @@ MAX_BATCH = 1000
 MAX_BODY  = 10 * 1024 * 1024
 
 
-def _authenticate(request):
+def _find(request):
+    """Интеграция по токену без учёта включённости или None."""
     auth = request.headers.get("Authorization", "")
     if not auth.startswith("Bearer "):
         return None
     token = auth[7:].strip()
     if not token:
         return None
-    try:
-        return Integration.objects.select_related(
-                   "asset", "source", "organization") \
-                   .get(token=token, enabled=True)
-    except Integration.DoesNotExist:
-        return None
+    return (Integration.objects.select_related("asset", "source", "organization")
+            .filter(token=token).first())
 
 
 def _bad(msg, status=400):
     return JsonResponse({"ok": False, "error": msg}, status=status)
+
+
+def _guard(request):
+    """(integration, None) если приём разрешён, иначе (None, ответ с ошибкой)."""
+    i = _find(request)
+    if i is None:
+        return None, _bad("Invalid or missing token", status=401)
+    if i.asset.status == "disabled":
+        return None, _bad("Asset disabled", status=403)
+    if not i.enabled:
+        return None, _bad("Integration disabled", status=403)
+    if _content_length(request) > MAX_BODY:
+        return None, _bad("Payload too large", status=413)
+    return i, None
 
 
 def _update_stats(integration, count):
@@ -67,11 +82,14 @@ def _content_length(request):
 
 @require_GET
 def ping(request):
-    i = _authenticate(request)
+    i = _find(request)
     return JsonResponse({
         "ok": True,
         "ts": timezone.now().isoformat(),
         "authenticated": i is not None,
+        "accepting": bool(i and i.enabled and i.asset.status != "disabled"),
+        "integration_enabled": bool(i and i.enabled),
+        "asset_disabled": bool(i and i.asset.status == "disabled"),
         "integration": i.name if i else None,
         "asset":  i.asset.name if i else None,
         "source": i.source.name if i else None,
@@ -81,12 +99,9 @@ def ping(request):
 @csrf_exempt
 @require_POST
 def ingest_events(request):
-    i = _authenticate(request)
-    if not i:
-        return _bad("Invalid or missing token", status=401)
-    if _content_length(request) > MAX_BODY:
-        return _bad("Payload too large", status=413)
-
+    i, err = _guard(request)
+    if err:
+        return err
     try:
         body = request.body.decode("utf-8")
         payload = json.loads(body) if body else []
@@ -107,20 +122,15 @@ def ingest_events(request):
     sent, errors = produce_events("events.raw", tagged)
     if tagged:
         _update_stats(i, len(tagged))
-
-    return JsonResponse({"ok": True, "accepted": len(tagged), "errors": errors},
-                        status=202)
+    return JsonResponse({"ok": True, "accepted": len(tagged), "errors": errors}, status=202)
 
 
 @csrf_exempt
 @require_POST
 def ingest_nginx(request):
-    i = _authenticate(request)
-    if not i:
-        return _bad("Invalid or missing token", status=401)
-    if _content_length(request) > MAX_BODY:
-        return _bad("Payload too large", status=413)
-
+    i, err = _guard(request)
+    if err:
+        return err
     body = request.body.decode("utf-8", errors="replace")
     lines = [l for l in body.splitlines() if l.strip()]
     if len(lines) > MAX_BATCH:
@@ -130,6 +140,4 @@ def ingest_nginx(request):
     sent, errors = produce_events("events.raw", tagged)
     if tagged:
         _update_stats(i, len(tagged))
-
-    return JsonResponse({"ok": True, "accepted": len(tagged), "errors": errors},
-                        status=202)
+    return JsonResponse({"ok": True, "accepted": len(tagged), "errors": errors}, status=202)

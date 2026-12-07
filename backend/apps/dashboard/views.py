@@ -38,7 +38,7 @@ def dashboard(request):
 
     incidents    = scoped(Incident, request)
     integrations = scoped(Integration, request)
-    assets       = scoped(Asset, request)
+    assets       = scoped(Asset, request).exclude(status="disabled")
 
     org_ids = _org_ids(request)
     store = EventStore()
@@ -79,7 +79,7 @@ def dashboard(request):
             "incidents_open": incidents.exclude(status__in=["closed","false"]).count(),
             "incidents_unassigned": incidents.filter(assignee__isnull=True)
                                              .exclude(status__in=["closed","false"]).count(),
-            "integrations_problem": integrations.exclude(state="ok").count(),
+            "integrations_problem": integrations.exclude(state="ok").exclude(asset__status="disabled").count(),
             "assets_total": assets.count(),
             "events_total": events_total,
         },
@@ -90,7 +90,7 @@ def dashboard(request):
         "top_rules":    top_rules,
         "top_assets":   top_assets,
         "recent_alerts": (alerts.select_related("rule", "asset", "organization")
-                                .order_by("-created_at")[:20]),
+                                .order_by("-created_at", "-id")[:20]),
     }
     return render(request, "dashboard/overview.html", ctx)
 

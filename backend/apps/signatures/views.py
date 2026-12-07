@@ -25,7 +25,7 @@ def feeds_list(request):
 
     recent_imports = (scoped(SignatureImport, request)
                        .select_related("feed", "author")
-                       .order_by("-started_at")[:30])
+                       .order_by("-started_at", "-id")[:30])
 
     stats_by_feed = {}
     for feed in feeds:
@@ -106,7 +106,7 @@ def import_detail(request, pk):
 def imports_list(request):
     qs = (scoped(SignatureImport, request)
           .select_related("feed", "author", "organization")
-          .order_by("-started_at"))
+          .order_by("-started_at", "-id"))
 
     f = {
         "feed":   request.GET.getlist("feed"),

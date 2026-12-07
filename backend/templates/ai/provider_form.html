@@ -59,7 +59,7 @@
     </label>
     {% endif %}
     <p class="text-xs text-slate-400 mt-1">
-      Ключ хранится в БД зашифрованно (Fernet, ключ производится из DJANGO_SECRET_KEY).
+      Ключ хранится в базе зашифрованным (Fernet, ключ шифрования AI_ENCRYPTION_KEY).
     </p>
   </div>
 
@@ -75,7 +75,7 @@
       «Сохранить и пингануть» — короткий запрос <code>POST {base_url}/chat/completions</code>
       с моделью по умолчанию для проверки связности и валидности ключа.
       {% if not provider.default_model %}
-        <br><span class="text-amber-700">Модель по умолчанию не задана — будет использована <code>gpt-3.5-turbo</code>.</span>
+        <br><span class="text-amber-700">Модель по умолчанию не задана - пинг невозможен.</span>
       {% endif %}
     </p>
   </div>
@@ -86,7 +86,7 @@
             class="px-4 py-2 rounded bg-slate-900 text-white">Сохранить</button>
     {% if provider %}
       <button name="action" value="save_and_ping"
-              class="px-4 py-2 rounded border border-slate-300">Сохранить и пингануть</button>
+              class="px-4 py-2 rounded border border-violet-300 bg-violet-50/50 text-violet-800 hover:bg-violet-100">Сохранить и пингануть</button>
     {% endif %}
     <a href="{% url 'ai:providers' %}"
        class="px-4 py-2 rounded border border-slate-200 ml-auto">Отмена</a>

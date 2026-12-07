@@ -64,7 +64,7 @@ def _audit_filtered(request):
     hours = RANGE_HOURS.get(f["range"])
     if hours:
         qs = qs.filter(created_at__gte=timezone.now() - timedelta(hours=hours))
-    return qs.order_by("-created_at"), f
+    return qs.order_by("-created_at", "-id"), f
 
 
 @login_required
@@ -294,7 +294,7 @@ def notifications_edit(request, pk):
             messages.success(request, "Канал сохранён")
         return redirect("admin_panel:notifications_edit", pk=ch.pk)
 
-    recent_logs = ch.logs.order_by("-created_at")[:20]
+    recent_logs = ch.logs.order_by("-created_at", "-id")[:20]
     return render(request, "admin_panel/notifications_form.html", {
         "kinds": Channel.Kind.choices,
         "severities": SEVERITIES,

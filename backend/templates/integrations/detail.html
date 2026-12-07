@@ -34,6 +34,13 @@
 </div>
 
 
+{% if integration.asset.status == 'disabled' %}
+<div class="bg-red-50 border border-red-200 rounded p-3 text-sm text-red-800 mb-4">
+  Актив «{{ integration.asset.name }}» отключён. Интеграция выключена{% if integration.disabled_by_asset %} вместе с ним и включится автоматически при включении актива{% endif %}.
+  Приём отвечает <code>403</code>.
+</div>
+{% endif %}
+
 <div class="grid grid-cols-3 gap-4 mb-4">
   <section class="col-span-2 bg-white border border-slate-200 rounded p-4 text-sm grid grid-cols-2 gap-3">
     <div><span class="text-slate-500">Транспорт:</span> {{ integration.get_transport_display }}</div>
@@ -44,7 +51,8 @@
     <div><span class="text-slate-500">Включена:</span>
       {% if integration.enabled %}да{% else %}нет{% endif %}</div>
     <div class="col-span-2"><span class="text-slate-500">Последнее событие:</span>
-      {{ integration.last_event_at|date:"d.m.Y H:i:s"|default:"ещё не было" }}</div>
+      {{ integration.last_event_at|date:"d.m.Y H:i:s"|default:"ещё не было" }}
+      <a href="/events/?asset_id={{ integration.asset_id }}&source_id={{ integration.source_id }}&range=24h" class="ml-2 text-blue-700 hover:underline text-xs">Показать события →</a></div>
   </section>
 
   <section class="bg-white border border-slate-200 rounded p-4 text-sm">
@@ -87,10 +95,10 @@
     </div>
 
     <div x-show="tab === 'curl'" class="bg-slate-900 text-slate-100 rounded p-4 text-xs overflow-x-auto font-mono">
-{% if integration.source.kind == 'nginx_access' or integration.source.kind == 'nginx_error' %}curl -X POST https://ingest.siem.vis.center/ingest/nginx/ \
+{% if integration.source.kind == 'nginx_access' or integration.source.kind == 'nginx_error' %}curl -X POST {{ ingest_base }}/ingest/nginx/ \
   -H "Authorization: Bearer {{ integration.token }}" \
   -H "Content-Type: text/plain" \
-  --data-binary @/var/log/nginx/access.log{% else %}curl -X POST https://ingest.siem.vis.center/ingest/events/ \
+  --data-binary @/var/log/nginx/access.log{% else %}curl -X POST {{ ingest_base }}/ingest/events/ \
   -H "Authorization: Bearer {{ integration.token }}" \
   -H "Content-Type: application/json" \
   -d '[{"event":{"kind":"event","category":"web"},"source":{"ip":"203.0.113.42"},"http":{"request":{"method":"GET"},"response":{"status_code":200}},"url":{"path":"/api/v1/users"}}]'{% endif %}
@@ -104,7 +112,7 @@
       <pre class="bg-slate-900 text-slate-100 rounded p-4 text-xs overflow-x-auto"><code>module(load="omhttp")
 if $programname == 'nginx' then {
     action(type="omhttp"
-        server="ingest.siem.vis.center"
+        server="{{ ingest_host }}"
         serverport="443"
         usehttps="on"
         restpath="ingest/nginx/"
@@ -125,7 +133,7 @@ include = ["/var/log/nginx/access.log"]
 [sinks.isob]
 type   = "http"
 inputs = ["nginx"]
-uri    = "https://ingest.siem.vis.center/ingest/nginx/"
+uri    = "{{ ingest_base }}/ingest/nginx/"
 method = "post"
 encoding.codec = "text"
 batch.max_events = 100
@@ -144,7 +152,7 @@ module(load="imjournal" StateFile="imjournal.state")
 
 if $syslogfacility-text == "auth" or $syslogfacility-text == "authpriv" then {
     action(type="omhttp"
-        server="ingest.siem.vis.center"
+        server="{{ ingest_host }}"
         serverport="443"
         usehttps="on"
         restpath="ingest/events/"
@@ -167,7 +175,7 @@ if $syslogfacility-text == "auth" or $syslogfacility-text == "authpriv" then {
 
 &lt;Output isob_http&gt;
     Module  om_http
-    URL     https://ingest.siem.vis.center/ingest/events/
+    URL     {{ ingest_base }}/ingest/events/
     HTTPSAllowUntrusted FALSE
     AddHeader Authorization: Bearer {{ integration.token }}
     AddHeader Content-Type: application/json
@@ -193,7 +201,7 @@ events = [{
 }]
 
 r = requests.post(
-    "https://ingest.siem.vis.center/ingest/events/",
+    "{{ ingest_base }}/ingest/events/",
     headers={"Authorization": "Bearer {{ integration.token }}"},
     json=events, timeout=10)
 print(r.status_code, r.json())</code></pre>
@@ -203,7 +211,7 @@ print(r.status_code, r.json())</code></pre>
 
 <section class="bg-white border border-slate-200 rounded p-4">
   <h2 class="font-semibold text-sm mb-3">Проверка подключения</h2>
-  <pre class="bg-slate-900 text-slate-100 rounded p-4 text-xs overflow-x-auto"><code>curl https://ingest.siem.vis.center/ingest/ping/ \
+  <pre class="bg-slate-900 text-slate-100 rounded p-4 text-xs overflow-x-auto"><code>curl {{ ingest_base }}/ingest/ping/ \
   -H "Authorization: Bearer {{ integration.token }}"</code></pre>
 </section>
 {% endblock %}

@@ -35,6 +35,10 @@ class Rule(TenantModel):
     state = models.CharField(max_length=10, choices=State.choices, default=State.DRAFT)
     sigma_yaml = models.TextField(blank=True)
     version = models.PositiveIntegerField(default=1)
+    # результат разбора коррелятором: '' - не проверено, ok, error
+    exec_status = models.CharField(max_length=10, blank=True, default="")
+    exec_error = models.TextField(blank=True)
+    exec_checked_at = models.DateTimeField(null=True, blank=True)
 
     class Meta:
         unique_together = [("organization", "slug")]

@@ -12,6 +12,7 @@
   - пороги: "selection | count() by source.ip > N", count(поле),
     count_distinct(поле);
   - поле hour для ограничения по часам суток (UTC);
+  - модификатор in_list: значение поля есть в табличном списке организации;
   - имена полей SigmaHQ для веб-логов переводятся в ECS (FIELD_MAP).
 
 Условие разбирается в дерево один раз при загрузке правила и затем
@@ -26,6 +27,15 @@ from datetime import datetime
 from typing import Any
 
 log = logging.getLogger("correlator.sigma")
+
+# Табличные списки: {organization_id: {имя списка в нижнем регистре: {значения}}}.
+# Заполняет коррелятор при перезагрузке правил (main.load_lists).
+LISTS = {}
+
+
+def set_lists(data):
+    global LISTS
+    LISTS = data
 
 TIMEFRAME_RE = re.compile(r"^(\d+)([smhd])$")
 
@@ -51,7 +61,7 @@ FIELD_MAP = {
     "cs-username": "user.name",
 }
 
-SUPPORTED_MODIFIERS = {"contains", "startswith", "endswith", "re", "all", "cased"}
+SUPPORTED_MODIFIERS = {"contains", "startswith", "endswith", "re", "all", "cased", "in_list"}
 
 
 class UnsupportedRule(ValueError):
@@ -135,11 +145,20 @@ class Matcher:
     expect_null: bool = False
     all_mode: bool = False
     hours: frozenset = None
+    lists: tuple = None
 
     def match(self, event: dict) -> bool:
         if self.hours is not None:
             h = _event_hour(event)
             return h is not None and h in self.hours
+        if self.lists is not None:
+            actual = get_field(event, self.path)
+            if actual in (None, ""):
+                return False
+            org_lists = LISTS.get(event.get("organization_id"), {})
+            values = actual if isinstance(actual, list) else [actual]
+            return any(str(v).strip().lower() in org_lists.get(n, ())
+                       for n in self.lists for v in values)
 
         actual = get_field(event, self.path)
         if actual is None:
@@ -167,6 +186,11 @@ def _build_matcher(field_spec: str, expected) -> Matcher:
 
     path = FIELD_MAP.get(name, name)
     values = expected if isinstance(expected, list) else [expected]
+
+    if "in_list" in mods:
+        # значение - имя табличного списка организации
+        return Matcher(path=path, patterns=[],
+                       lists=tuple(str(v).strip().lower() for v in values if v is not None))
 
     if path == "hour":
         try:
@@ -392,17 +416,15 @@ class ParsedRule:
         return _evaluate(cond.tree, is_match, cond.names)
 
 
-def parse_sigma(rule_id: int, name: str, severity: str, yaml_text: str):
-    """Возвращает ParsedRule или None, если правило не может исполняться."""
+def parse_sigma_ex(rule_id: int, name: str, severity: str, yaml_text: str):
+    """(ParsedRule, "") или (None, причина, почему правило не исполняется)."""
     import yaml
     try:
         data = yaml.safe_load(yaml_text)
     except yaml.YAMLError as ex:
-        log.warning("rule %s: невалидный YAML: %s", rule_id, ex)
-        return None
+        return None, "невалидный YAML: " + " ".join(str(ex).split())[:300]
     if not isinstance(data, dict) or not isinstance(data.get("detection"), dict):
-        log.warning("rule %s: нет блока detection", rule_id)
-        return None
+        return None, "нет блока detection"
 
     detection = dict(data["detection"])
     timeframe = _parse_timeframe(str(detection.pop("timeframe", "") or ""))
@@ -422,9 +444,16 @@ def parse_sigma(rule_id: int, name: str, severity: str, yaml_text: str):
             cond_text = names[0]
         condition = _parse_condition(cond_text, names)
     except UnsupportedRule as ex:
-        log.warning("rule %s (%s) пропущено: %s", rule_id, name, ex)
-        return None
+        return None, str(ex)
 
     return ParsedRule(rule_id=rule_id, name=name, severity=severity,
                       selectors=selectors, condition=condition,
-                      timeframe_sec=timeframe)
+                      timeframe_sec=timeframe), ""
+
+
+def parse_sigma(rule_id: int, name: str, severity: str, yaml_text: str):
+    """Возвращает ParsedRule или None, если правило не может исполняться."""
+    parsed, err = parse_sigma_ex(rule_id, name, severity, yaml_text)
+    if err:
+        log.warning("rule %s (%s) пропущено: %s", rule_id, name, err)
+    return parsed

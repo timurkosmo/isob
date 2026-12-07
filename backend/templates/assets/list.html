@@ -1,4 +1,4 @@
-{% extends "base.html" %}{% load siem_nav %}{% load siem_filters %}
+{% extends "base.html" %}{% load siem_nav %}{% load siem_filters %}{% load siem_badges %}
 {% block title %}Активы{% endblock %}
 {% block content %}
 {% has_perm "manage_assets" as can_manage_assets %}
@@ -20,30 +20,56 @@
   {% include "partials/org_filter.html" %}
   <input name="q" value="{{ filters.q }}" placeholder="Поиск по имени"
          class="px-3 py-1.5 border border-slate-200 rounded text-sm w-56">
-  {% include "partials/multiselect.html" with name="kind"   label="Тип"       options=kinds    selected=filters.kind|jsonify %}
-  {% include "partials/multiselect.html" with name="group"  label="Группа"    options=groups|group_options selected=filters.group|jsonify %}
-  {% include "partials/multiselect.html" with name="tag"    label="Теги"      options=tags|tag_options selected=filters.tag|jsonify %}
-  {% include "partials/multiselect.html" with name="env"    label="Окружение" options=envs     selected=filters.env|jsonify %}
-  {% include "partials/multiselect.html" with name="status" label="Статус"    options=statuses selected=filters.status|jsonify %}
+  {% include "partials/multiselect.html" with name="kind"   label="Тип"        options=kinds    selected=filters.kind|jsonify %}
+  {% include "partials/multiselect.html" with name="group"  label="Группа"     options=groups|group_options selected=filters.group|jsonify %}
+  {% include "partials/multiselect.html" with name="tag"    label="Теги"       options=tags|tag_options selected=filters.tag|jsonify %}
+  {% include "partials/multiselect.html" with name="env"    label="Окружение"  options=envs     selected=filters.env|jsonify %}
+  {% include "partials/multiselect.html" with name="integ"  label="Интеграции" options=integ_options selected=filters.integ|jsonify %}
+  {% include "partials/multiselect.html" with name="status" label="Статус"     options=statuses selected=filters.status|jsonify %}
   {% include "partials/filter_apply_button.html" %}
-  {% if filters.q or filters.kind or filters.group or filters.tag or filters.env or filters.status %}
+  {% if filters.q or filters.kind or filters.group or filters.tag or filters.env or filters.status or filters.integ %}
     <a href="{% url 'assets:list' %}" class="px-3 py-1.5 rounded border border-slate-200 text-sm">Сброс</a>
   {% endif %}
 </form>
+
+<form method="post" action="{% url 'assets:bulk_status' %}"
+      x-data="{ selected: [],
+                get all() { const b = document.querySelectorAll('.asset-check'); return b.length > 0 && this.selected.length === b.length },
+                toggleAll(ev) { const b = document.querySelectorAll('.asset-check'); this.selected = ev.target.checked ? Array.from(b).map(x => x.value) : [] } }">
+  {% csrf_token %}
+  <input type="hidden" name="next" value="{{ request.get_full_path }}">
+
+  {% if can_manage_assets %}
+  <div x-show="selected.length > 0" x-cloak
+       class="bg-blue-50 border border-blue-200 rounded p-3 mb-3 flex items-center gap-3 text-sm">
+    <span>Выбрано: <span class="font-semibold" x-text="selected.length"></span></span>
+    <span class="text-slate-500">Установить статус:</span>
+    <select name="status" class="px-2 py-1 border border-slate-200 rounded text-sm">
+      {% for key, label in statuses %}<option value="{{ key }}">{{ label }}</option>{% endfor %}
+    </select>
+    <button class="px-3 py-1 rounded bg-slate-900 text-white text-sm"
+            onclick="return confirm('Изменить статус выбранных активов? У отключённых активов события перестанут приниматься.')">Применить</button>
+    <button type="button" @click="selected = []" class="text-xs text-slate-500 hover:underline">Снять выбор</button>
+  </div>
+  {% endif %}
 
 <div class="bg-white border border-slate-200 rounded">
   <table class="text-sm w-full">
     <thead class="text-left text-slate-600 text-xs uppercase tracking-wide">
       <tr>
+        {% if can_manage_assets %}<th class="px-2 py-2 w-8"><input type="checkbox" @change="toggleAll($event)" :checked="all"></th>{% endif %}
         <th class="px-3 py-2">Имя</th>
         {% if request.all_orgs %}<th>Компания</th>{% endif %}
         <th>Тип</th><th>Группа</th><th>Окружение</th>
-        <th>Крит.</th><th>Теги</th><th>Статус</th>
+        <th>Крит.</th><th>Интеграции</th><th>Теги</th><th>Статус</th>
       </tr>
     </thead>
     <tbody>
     {% for a in assets %}
-      <tr class="border-t border-slate-100 hover:bg-slate-50">
+      <tr class="border-t border-slate-100 hover:bg-slate-50 {% if a.status == 'disabled' %}opacity-60{% endif %}">
+        {% if can_manage_assets %}
+          <td class="px-2"><input type="checkbox" class="asset-check" name="asset_ids" value="{{ a.pk }}" x-model="selected"></td>
+        {% endif %}
         <td class="px-3 py-2">
           <a class="text-blue-700 hover:underline" href="{% url 'assets:detail' a.pk %}">{{ a.name }}</a>
           {% if a.domains %}<div class="text-xs text-slate-400">{{ a.domains|join:", " }}</div>{% endif %}
@@ -57,15 +83,30 @@
         </td>
         <td><a href="{% filter_url env=a.environment %}" class="text-blue-700 hover:underline">{{ a.get_environment_display }}</a></td>
         <td>{{ a.criticality }}</td>
+        <td class="whitespace-nowrap">
+          {% if a.integrations_total %}
+            <a href="{% url 'assets:detail' a.pk %}#integrations"
+               title="Включено {{ a.integrations_on }} из {{ a.integrations_total }}{% if a.integrations_bad %}, с проблемами: {{ a.integrations_bad }}{% endif %}. Последнее событие: {{ a.integrations_last|date:'d.m.Y H:i:s'|default:'не было' }}"
+               class="px-2 py-0.5 rounded text-xs font-medium hover:opacity-80
+                      {% if a.integrations_bad %}bg-amber-100 text-amber-800{% elif a.integrations_on %}bg-green-100 text-green-800{% else %}bg-slate-100 text-slate-600{% endif %}">
+              {{ a.integrations_on }}/{{ a.integrations_total }}
+            </a>
+            <div class="text-[11px] text-slate-400 mt-0.5">
+              {% if a.integrations_last %}{{ a.integrations_last|age_short }} назад{% else %}событий не было{% endif %}
+            </div>
+          {% else %}
+            <a href="{% filter_url integ='no' %}" class="px-2 py-0.5 rounded bg-slate-100 text-slate-400 text-xs">нет</a>
+          {% endif %}
+        </td>
         <td>
           {% for t in a.tags %}
             <a href="{% filter_url tag=t %}" class="inline-block px-1.5 py-0.5 rounded bg-blue-50 text-blue-800 mr-1 hover:bg-blue-100">{{ t }}</a>
           {% endfor %}
         </td>
-        <td><a href="{% filter_url status=a.status %}" class="text-blue-700 hover:underline">{{ a.get_status_display }}</a></td>
+        <td><a href="{% filter_url status=a.status %}" class="hover:opacity-80">{% asset_status_badge a.status %}</a></td>
       </tr>
     {% empty %}
-      <tr><td colspan="8" class="p-0">
+      <tr><td colspan="11" class="p-0">
       {% include "partials/empty_state.html" with title="Активов не найдено" hint="Добавьте защищаемые объекты вашей инфраструктуры." action_url="/assets/new/" action_label="Добавить актив" %}
     </td></tr>
     {% endfor %}
@@ -73,4 +114,5 @@
   </table>
   {% include "partials/pagination.html" with page_obj=page_obj %}
 </div>
+</form>
 {% endblock %}

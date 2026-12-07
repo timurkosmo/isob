@@ -47,6 +47,8 @@ class Asset(TenantModel):
         CONFIRMED = "confirmed", "Подтверждён"
         OBSERVED  = "observed",  "Обнаружен"
         IGNORED   = "ignored",   "Игнор"
+        # события интеграций отключённого актива не принимаются
+        DISABLED  = "disabled",  "Отключён"
 
     name = models.CharField(max_length=200)
     kind = models.CharField(max_length=20, choices=Kind.choices, default=Kind.SERVICE)
@@ -70,3 +72,7 @@ class Asset(TenantModel):
 
     def __str__(self):
         return self.name
+
+    @property
+    def is_disabled(self):
+        return self.status == self.Status.DISABLED

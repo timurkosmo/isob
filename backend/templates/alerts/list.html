@@ -82,8 +82,8 @@
           {% severity_badge a.severity %}
         </td>
         <td>{% if a.rule %}<a href="{% url 'rules:detail' a.rule.pk %}" class="text-blue-700 hover:underline">{{ a.rule.name }}</a>{% else %}—{% endif %}</td>
-        <td>{{ a.asset.name|default:"—" }}</td>
-        <td class="font-mono text-xs">{{ a.subject_ip|default:a.subject_user|default:"—" }}</td>
+        <td>{% if a.asset %}<a href="{% url 'assets:detail' a.asset.pk %}" class="text-blue-700 hover:underline">{{ a.asset.name }}</a>{% else %}—{% endif %}</td>
+        <td class="font-mono text-xs">{% if a.subject_ip %}<a href="/events/?ip={{ a.subject_ip }}&range=7d" class="hover:underline" title="События с этого IP">{{ a.subject_ip }}</a>{% else %}{{ a.subject_user|default:"—" }}{% endif %}</td>
         <td>
           {% if a.sent_logs %}
             <div class="flex items-center gap-1">

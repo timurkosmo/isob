@@ -34,7 +34,7 @@ def _incidents(report):
     qs = Incident.objects.for_org(report.organization)
     if report.period_from: qs = qs.filter(created_at__gte=report.period_from)
     if report.period_to:   qs = qs.filter(created_at__lte=report.period_to)
-    for i in qs.order_by("-created_at"):
+    for i in qs.order_by("-created_at", "-id"):
         w.writerow([i.number, i.title, i.get_status_display(),
                     i.get_priority_display(), i.category,
                     i.created_at.strftime("%d.%m.%Y %H:%M"),
@@ -94,7 +94,7 @@ def _ai(report):
     qs = AIJob.objects.for_org(report.organization)
     if report.period_from: qs = qs.filter(created_at__gte=report.period_from)
     if report.period_to:   qs = qs.filter(created_at__lte=report.period_to)
-    for j in qs.order_by("-created_at"):
+    for j in qs.order_by("-created_at", "-id"):
         w.writerow([j.created_at.strftime("%d.%m.%Y %H:%M"),
                     j.type,
                     f"{j.object_type}#{j.object_id}",

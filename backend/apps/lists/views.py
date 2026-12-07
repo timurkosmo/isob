@@ -46,7 +46,7 @@ def list_detail(request, pk):
     lst = get_object_or_404(qs, pk=pk)
     # TTL: истёкшие записи удаляем при просмотре списка
     lst.entries.filter(expires_at__lt=timezone.now()).delete()
-    entries = lst.entries.order_by("-created_at")[:500]
+    entries = lst.entries.order_by("-created_at", "-id")[:500]
     return render(request, "lists/detail.html",
                   {"list": lst, "entries": entries,
                    "kinds": TableList.Kind.choices})

@@ -90,7 +90,7 @@ def integration_create(request):
             name=name,
             transport=request.POST.get("transport", "http_ingest"),
             token=_gen_token(),
-            enabled=request.POST.get("enabled") == "on",
+            enabled=request.POST.get("enabled") == "on" and asset.status != "disabled",
         )
         messages.success(request, "Интеграция создана")
         return redirect("integrations:detail", pk=integration.pk)
@@ -120,7 +120,13 @@ def integration_edit(request, pk):
     if request.method == "POST":
         integration.name = request.POST["name"].strip() or integration.name
         integration.transport = request.POST.get("transport", integration.transport)
-        integration.enabled = request.POST.get("enabled") == "on"
+        want = request.POST.get("enabled") == "on"
+        if want and integration.asset.status == "disabled":
+            want = False
+            messages.warning(request, "Актив отключён, интеграция оставлена выключенной")
+        if want != integration.enabled:
+            integration.disabled_by_asset = False
+        integration.enabled = want
         integration.save()
         messages.success(request, "Сохранено")
         return redirect("integrations:detail", pk=integration.pk)
@@ -154,9 +160,13 @@ def integration_delete(request, pk):
 @require_perm("manage_sources")
 @require_POST
 def integration_toggle(request, pk):
-    integration = get_object_or_404(scoped(Integration, request), pk=pk)
+    integration = get_object_or_404(scoped(Integration, request).select_related("asset"), pk=pk)
+    if not integration.enabled and integration.asset.status == "disabled":
+        messages.error(request, "Актив отключён. Сначала включите актив.")
+        return redirect("integrations:detail", pk=integration.pk)
     integration.enabled = not integration.enabled
-    integration.save(update_fields=["enabled"])
+    integration.disabled_by_asset = False
+    integration.save(update_fields=["enabled", "disabled_by_asset"])
     return redirect("integrations:detail", pk=integration.pk)
 
 

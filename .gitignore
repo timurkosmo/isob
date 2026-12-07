@@ -57,3 +57,9 @@ node_modules/
 *.sql
 siem_*.md
 /docs/
+backend/staticfiles/
+*.bak-*
+*.isob.bak
+backend/logs/
+backend/media/
+*.pyc

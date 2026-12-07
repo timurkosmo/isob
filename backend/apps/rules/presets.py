@@ -225,8 +225,10 @@ def get_preset(preset_id: str):
 
 def build_yaml(preset: dict, params: dict, rule_name: str) -> str:
     """Подставляет параметры в шаблон."""
+    import json
     ctx = {
-        "name": rule_name or preset["name"],
+        # в кавычках: двоеточие в названии («Веб: ...») ломает YAML
+        "name": json.dumps(rule_name or preset["name"], ensure_ascii=False),
         "severity": preset["severity"],
     }
     for p in preset["params"]:

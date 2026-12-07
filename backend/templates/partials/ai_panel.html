@@ -1,0 +1,89 @@
+{% comment %}
+  Блок «Анализ ИИ». Контекст готовит apps.ai.panel.ai_panel():
+  ai_actions, ai_jobs, ai_panel_id, ai_status_url.
+{% endcomment %}
+{{ ai_jobs|json_script:ai_panel_id }}
+<section class="bg-white border border-violet-200 rounded p-4 text-sm mb-4"
+         x-data="aiPanel('{{ ai_panel_id }}', '{{ ai_status_url }}')">
+  <div class="flex items-center justify-between gap-3 mb-3 flex-wrap">
+    <h2 class="font-semibold text-sm flex items-center gap-1.5 text-violet-900">
+      {% include "partials/icons.html" with name="sparkles" %} Анализ ИИ
+    </h2>
+    {% if ai_actions %}
+    <div class="flex gap-2 flex-wrap">
+      {% for a in ai_actions %}
+      <form method="post" action="{{ a.url }}" @submit.prevent="run($el)">{% csrf_token %}
+        <button :disabled="busy['{{ a.url }}']"
+                class="inline-flex items-center gap-1.5 px-3 py-1.5 rounded border border-violet-300 bg-violet-50/50 text-violet-800 hover:bg-violet-100 disabled:opacity-60 disabled:cursor-wait text-sm">
+          <svg x-show="busy['{{ a.url }}']" x-cloak class="w-3.5 h-3.5 animate-spin" viewBox="0 0 24 24" fill="none">
+            <circle cx="12" cy="12" r="9" stroke="currentColor" stroke-width="3" class="opacity-25"/>
+            <path d="M21 12a9 9 0 0 0-9-9" stroke="currentColor" stroke-width="3" stroke-linecap="round"/>
+          </svg>
+          <span x-show="!busy['{{ a.url }}']" class="inline-flex">{% include "partials/icons.html" with name="sparkles" %}</span>
+          {{ a.label }}
+        </button>
+      </form>
+      {% endfor %}
+    </div>
+    {% endif %}
+  </div>
+
+  <div x-show="error"  x-cloak class="mb-2 p-2 rounded bg-red-50 text-red-800 text-xs"     x-text="error"></div>
+  <div x-show="notice" x-cloak class="mb-2 p-2 rounded bg-amber-50 text-amber-800 text-xs" x-text="notice"></div>
+
+  <template x-if="jobs.length === 0">
+    <div class="text-slate-400 text-sm">
+      {% if ai_actions %}Нажмите кнопку - ответ модели появится здесь без перезагрузки страницы.{% else %}Заданий ИИ по этому объекту не было.{% endif %}
+    </div>
+  </template>
+
+  <div class="space-y-3">
+    <template x-for="j in jobs" :key="j.id">
+      <div class="border border-slate-100 rounded p-3">
+        <div class="flex items-center gap-2 text-xs text-slate-500 mb-2 flex-wrap">
+          <span class="font-medium text-slate-700" x-text="j.label"></span>
+          <span x-text="j.created"></span>
+          <span x-show="j.profile" x-text="'· ' + j.profile + (j.model ? ' (' + j.model + ')' : '')"></span>
+          <span class="ml-auto px-1.5 py-0.5 rounded"
+                :class="{'bg-green-100 text-green-800': j.status === 'done', 'bg-red-100 text-red-800': j.status === 'fail',
+                         'bg-blue-100 text-blue-800': j.status === 'queued', 'bg-amber-100 text-amber-800': j.status === 'run'}"
+                x-text="j.status_label"></span>
+        </div>
+
+        <template x-if="!j.done">
+          <div class="inline-flex items-center gap-2 bg-violet-50 rounded-2xl rounded-tl-sm px-3 py-2">
+            <span class="inline-flex gap-1">
+              <span class="w-1.5 h-1.5 rounded-full bg-violet-400 animate-bounce"></span>
+              <span class="w-1.5 h-1.5 rounded-full bg-violet-400 animate-bounce" style="animation-delay:.15s"></span>
+              <span class="w-1.5 h-1.5 rounded-full bg-violet-400 animate-bounce" style="animation-delay:.3s"></span>
+            </span>
+            <span class="text-xs text-violet-800"
+                  x-text="(j.status === 'queued' ? 'Задание в очереди' : 'ИИ анализирует') + ' · ' + elapsed(j)"></span>
+          </div>
+        </template>
+
+        <template x-if="j.status === 'done'">
+          <div>
+            <div x-show="j.ai_label" class="mb-1">
+              <span class="px-1.5 py-0.5 rounded bg-violet-100 text-violet-800 text-xs font-mono" x-text="j.ai_label"></span>
+            </div>
+            <div class="whitespace-pre-wrap leading-relaxed" x-text="j.text || '(пустой ответ)'"></div>
+            <div class="flex gap-3 mt-2 text-xs items-center">
+              <button type="button" @click="copy(j)" class="text-slate-500 hover:text-slate-800"
+                      x-text="j._copied ? 'Скопировано' : 'Скопировать'"></button>
+              <a :href="j.url" class="text-blue-700 hover:underline">Подробнее</a>
+              <span class="text-slate-400" x-text="(j.duration_ms / 1000).toFixed(1) + ' с · ' + j.tokens + ' токенов'"></span>
+            </div>
+          </div>
+        </template>
+
+        <template x-if="j.status === 'fail'">
+          <div class="text-red-700 text-xs">
+            <span x-text="j.error || 'Ошибка выполнения'"></span> ·
+            <a :href="j.url" class="underline">подробнее</a>
+          </div>
+        </template>
+      </div>
+    </template>
+  </div>
+</section>

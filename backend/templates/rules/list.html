@@ -25,8 +25,9 @@
   {% include "partials/multiselect.html" with name="state"    label="Состояние"   options=states     selected=filters.state|jsonify %}
   {% include "partials/multiselect.html" with name="source"   label="Источник"   options=source_options selected=filters.source|jsonify %}
   {% include "partials/multiselect.html" with name="kind"     label="Тип"         options=kinds      selected=filters.kind|jsonify %}
+  {% include "partials/multiselect.html" with name="exec" label="Исполнение" options=exec_options selected=filters.exec|jsonify %}
   {% include "partials/filter_apply_button.html" %}
-  {% if filters.q or filters.severity or filters.state or filters.kind %}
+  {% if filters.q or filters.severity or filters.state or filters.kind or filters.source or filters.exec %}
     <a href="{% url 'rules:list' %}" class="px-3 py-1.5 rounded border border-slate-200 text-sm">Сброс</a>
   {% endif %}
 </form>
@@ -61,6 +62,7 @@
         <td class="px-2"><input type="checkbox" class="rule-check" name="rule_ids" :value="{{ r.pk }}" value="{{ r.pk }}" x-model="selected"></td>
         <td class="px-3 py-2">
           <a href="{% url 'rules:detail' r.pk %}" class="text-blue-700 hover:underline">{{ r.name }}</a>
+          {% if r.exec_status == 'error' %}<span class="ml-1 px-1.5 py-0.5 rounded bg-red-50 text-red-700 text-[10px] cursor-help" title="{{ r.exec_error }}">не исполняется</span>{% endif %}
           {% if r.slug|slice:":6" == "sigma-" %}
             <span class="ml-1 px-1.5 py-0.5 rounded bg-indigo-50 text-indigo-700 text-[10px]">SigmaHQ</span>
           {% elif r.slug|slice:":7" == "modsec-" %}

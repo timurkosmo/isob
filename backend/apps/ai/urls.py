@@ -9,6 +9,7 @@ urlpatterns = [
     path("",                views.ai_overview,   name="list"),
     path("jobs/",           views.ai_jobs,       name="jobs"),
     path("jobs/<int:pk>/",  views.ai_job_detail, name="job_detail"),
+    path("jobs/<int:pk>/status/", views.ai_job_status, name="job_status"),
     path("feedback/",       views.ai_feedback,   name="feedback"),
 
     path("providers/",                  views.providers_list,   name="providers"),

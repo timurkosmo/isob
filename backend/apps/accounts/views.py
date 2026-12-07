@@ -158,7 +158,7 @@ def tokens(request):
             t.save(update_fields=["revoked_at"])
             messages.success(request, "Токен отозван")
 
-    tokens = APIToken.objects.filter(user=request.user).order_by("-created_at")
+    tokens = APIToken.objects.filter(user=request.user).order_by("-created_at", "-id")
     # для выбора орг при создании
     if request.user.is_platform_staff:
         orgs = Organization.objects.filter(is_active=True).order_by("name")
@@ -265,7 +265,7 @@ def user_activity(request, pk):
     from apps.audit.models import AuditEntry
     from siem_core.pagination import paginate
 
-    qs = AuditEntry.objects.filter(user_id=user.id).order_by("-created_at")
+    qs = AuditEntry.objects.filter(user_id=user.id).order_by("-created_at", "-id")
     page_obj = paginate(request, qs, per_page=50)
 
     # Статистика за 30 дней

@@ -1,6 +1,9 @@
 # ИСОБ - Информационная система обеспечения безопасности.
 # Разработано в ООО "ВИС центр" (https://vis.center) - ИТ-интегратор.
 # Все права защищены.
+#
+# Оверлей инсталляции siem.vis.center: рабочие настройки (DEBUG=False, gunicorn),
+# код подключён томами, gunicorn --reload перезапускается при изменении файлов.
 
 name: siem
 
@@ -8,18 +11,23 @@ services:
   web:
     command: >
       sh -c "python manage.py migrate --noinput &&
-             python manage.py runserver 0.0.0.0:8000"
+             python manage.py collectstatic --noinput &&
+             gunicorn config.wsgi:application -b 0.0.0.0:8000
+             -w 3 -k gthread --threads 4 --timeout 180 --reload
+             --access-logfile - --error-logfile -"
     environment:
-      DJANGO_SETTINGS_MODULE: config.settings.dev
-      DJANGO_DEBUG: "1"
+      DJANGO_SETTINGS_MODULE: config.settings.prod
+      DJANGO_DEBUG: "0"
     volumes:
       - ./backend:/app
+      # статика на диске хоста, её отдаёт nginx в LXC
+      - ./backend/staticfiles:/app/staticfiles
     ports:
-      - "8000:8000"
+      - "127.0.0.1:8000:8000"
 
   postgres:
     ports:
-      - "5432:5432"
+      - "127.0.0.1:5432:5432"
 
   ingest:
     volumes: [ "./workers/ingest:/app" ]
@@ -34,12 +42,10 @@ services:
 
   notifier:
     environment:
-      DJANGO_SETTINGS_MODULE: config.settings.dev
+      DJANGO_SETTINGS_MODULE: config.settings.prod
+      DJANGO_DEBUG: "0"
     volumes:
       - ./backend:/app
 
   nginx:
-    # в dev обычно ходят на 8000 напрямую, nginx не обязателен.
-    # Если VPN у вас пускает только на 443, оставьте nginx включённым,
-    # иначе отключите его так: `docker compose ... stop nginx`.
     profiles: ["with-nginx"]
