@@ -81,7 +81,7 @@
           <input type="checkbox" name="templates" value="{{ tpl.slug }}" {% if tpl.used %}checked{% endif %}
                  class="mt-0.5">
           <div class="flex-1">
-            <div class="font-medium">{{ tpl.name }}{% if not tpl.used %} <span class="text-xs font-normal text-amber-700">- пока не используется, создавать не обязательно</span>{% endif %}</div>
+            <div class="font-medium">{{ tpl.name }}{% if not tpl.used %} <span class="text-xs font-normal text-amber-700">- резерв для автоматики, в версии 1.1 не вызывается</span>{% endif %}</div>
             <div class="text-xs text-slate-500 mt-0.5">
               task_kind={{ tpl.task_kind }} · temperature={{ tpl.temperature }} · max_tokens={{ tpl.max_tokens }}
             </div>
