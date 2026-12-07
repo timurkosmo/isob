@@ -216,3 +216,67 @@ ISOB_INGEST_URL = os.environ.get("ISOB_INGEST_URL", ISOB_BASE_URL).rstrip("/")
 AI_DEDUP_MINUTES = int(os.environ.get("AI_DEDUP_MINUTES") or 10)
 # Не больше N заданий в час на организацию (0 - без ограничения)
 AI_JOBS_PER_HOUR = int(os.environ.get("AI_JOBS_PER_HOUR") or 60)
+
+
+# ---- REST API и Swagger ----
+# Bearer-токен проверяется раньше сессии: в Swagger после «Authorize»
+# запросы идут с правами и организацией токена, а не вошедшего пользователя.
+REST_FRAMEWORK["DEFAULT_AUTHENTICATION_CLASSES"] = [
+    "apps.api.auth.APITokenAuthentication",
+    "rest_framework.authentication.SessionAuthentication",
+]
+
+SPECTACULAR_SETTINGS.update({
+    "TITLE": "ИСОБ REST API",
+    "VERSION": "1.1",
+    "DESCRIPTION": (
+        "Программный интерфейс ИСОБ для внешних систем: системы заявок, оркестрации, "
+        "межсетевые экраны, отчётность.\n\n"
+        "**Только чтение.** Статусы оповещений и инцидентов меняются в интерфейсе ИСОБ.\n\n"
+        "### Авторизация\n"
+        "1. Выпустите токен: меню пользователя → «API-токены», область `read`.\n"
+        "2. Передавайте его в заголовке `Authorization: Bearer <токен>`.\n"
+        "3. Здесь, в документации, нажмите **Authorize** и вставьте токен.\n\n"
+        "Токен с привязкой к организации видит только её данные, без привязки - все организации владельца.\n\n"
+        "### Коды ответа\n"
+        "| Код | Значение |\n|-|-|\n"
+        "| 200 | запрос выполнен |\n"
+        "| 400 | неверный параметр, например дата не в ISO 8601 |\n"
+        "| 401 | токен не передан, неверен, отозван или просрочен |\n"
+        "| 403 | у токена нет области `read` |\n"
+        "| 404 | объект не найден или относится к другой организации |\n"
+        "| 429 | превышено ограничение: 600 запросов в минуту |\n\n"
+        "### Списки\n"
+        "Постраничный вывод: `limit` (по умолчанию 50, не больше 500) и `offset`. "
+        "Ответ: `{\"count\", \"next\", \"previous\", \"results\"}`. "
+        "Несколько значений параметра перечисляются через запятую: `severity=critical,high`.\n\n"
+        "### Пример\n"
+        "```\ncurl -H \"Authorization: Bearer <токен>\" \\\n"
+        "  \"" + ISOB_BASE_URL + "/api/v1/alerts/?severity=critical,high&status=new\"\n```"
+    ),
+    "SCHEMA_PATH_PREFIX": r"/api/v1",
+    "SERVE_INCLUDE_SCHEMA": False,
+    # схема - по сессии или токену; страница документации - после входа (config/urls.py)
+    "SERVE_PERMISSIONS": ["rest_framework.permissions.IsAuthenticated"],
+    "SERVERS": [{"url": ISOB_BASE_URL, "description": "ИСОБ"}],
+    "TAGS": [
+        {"name": "Оповещения", "description": "Срабатывания правил обнаружения"},
+        {"name": "Инциденты", "description": "Расследования: статус, приоритет, ответственный, привязанные оповещения"},
+        {"name": "Мониторинг", "description": "Проверка доступности ИСОБ, без авторизации"},
+    ],
+    "ENUM_NAME_OVERRIDES": {
+        "AlertStatusEnum": "apps.alerts.models.Alert.Status",
+        "IncidentStatusEnum": "apps.incidents.models.Incident.Status",
+        "SeverityEnum": "apps.alerts.models.Alert.Severity",
+        "IncidentPriorityEnum": "apps.incidents.models.Incident.Priority",
+        "AssetKindEnum": "apps.assets.models.Asset.Kind",
+    },
+    "SWAGGER_UI_SETTINGS": {
+        "persistAuthorization": True,
+        "displayRequestDuration": True,
+        "filter": True,
+        "docExpansion": "list",
+        "defaultModelsExpandDepth": 0,
+        "tryItOutEnabled": True,
+    },
+})

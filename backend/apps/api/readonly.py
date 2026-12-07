@@ -11,6 +11,8 @@ import re
 
 from django.utils import timezone
 from django.utils.dateparse import parse_datetime
+from drf_spectacular.types import OpenApiTypes
+from drf_spectacular.utils import OpenApiParameter, extend_schema, extend_schema_view
 from rest_framework import generics
 from rest_framework.exceptions import ValidationError
 from rest_framework.pagination import LimitOffsetPagination
@@ -86,8 +88,30 @@ def _incidents(request):
             .prefetch_related("assets", "timeline"))
 
 
+# ---------- описание параметров для Swagger ----------
+
+P_ORG = OpenApiParameter(
+    "organization", str, description="ID организаций через запятую. Без параметра - все доступные токену")
+P_SINCE = OpenApiParameter(
+    "since", OpenApiTypes.DATETIME, description="Созданы не раньше, ISO 8601: `2026-12-01T00:00:00Z`")
+P_SEVERITY = OpenApiParameter(
+    "severity", str, description="Критичность через запятую: `critical`, `high`, `medium`, `low`")
+P_ALERT_STATUS = OpenApiParameter(
+    "status", str, description="Статус через запятую: `new`, `in_progress`, `confirmed`, `false`, `in_incident`")
+P_INC_STATUS = OpenApiParameter(
+    "status", str, description="Статус через запятую: `analysis`, `contain`, `eradicate`, `recover`, `closed`, `false`")
+P_PRIORITY = OpenApiParameter(
+    "priority", str, description="Приоритет через запятую: `p1`, `p2`, `p3`, `p4`")
+P_UPDATED = OpenApiParameter(
+    "updated_since", OpenApiTypes.DATETIME,
+    description="Изменены не раньше, ISO 8601. Удобно для периодической синхронизации")
+
+
+@extend_schema_view(get=extend_schema(
+    tags=["Оповещения"], summary="Список оповещений",
+    description="Оповещения новые первыми. Для опроса новых: `status=new&since=<время прошлого опроса>`.",
+    parameters=[P_SEVERITY, P_ALERT_STATUS, P_SINCE, P_ORG]))
 class AlertList(_ReadOnly, generics.ListAPIView):
-    """Оповещения, новые первыми. Параметры: severity, status, organization (через запятую), since."""
     serializer_class = AlertSerializer
 
     def get_queryset(self):
@@ -101,6 +125,9 @@ class AlertList(_ReadOnly, generics.ListAPIView):
         return qs
 
 
+@extend_schema_view(get=extend_schema(
+    tags=["Оповещения"], summary="Оповещение по ID",
+    description="Оповещение другой организации возвращает 404."))
 class AlertDetail(_ReadOnly, generics.RetrieveAPIView):
     serializer_class = AlertSerializer
 
@@ -108,8 +135,11 @@ class AlertDetail(_ReadOnly, generics.RetrieveAPIView):
         return _alerts(self.request)
 
 
+@extend_schema_view(get=extend_schema(
+    tags=["Инциденты"], summary="Список инцидентов",
+    description="Инциденты новые первыми. `alert_ids` - ID привязанных оповещений.",
+    parameters=[P_INC_STATUS, P_PRIORITY, P_SINCE, P_UPDATED, P_ORG]))
 class IncidentList(_ReadOnly, generics.ListAPIView):
-    """Инциденты. Параметры: status, priority, organization, since, updated_since."""
     serializer_class = IncidentSerializer
 
     def get_queryset(self):
@@ -125,6 +155,9 @@ class IncidentList(_ReadOnly, generics.ListAPIView):
         return qs
 
 
+@extend_schema_view(get=extend_schema(
+    tags=["Инциденты"], summary="Инцидент по ID",
+    description="Инцидент другой организации возвращает 404."))
 class IncidentDetail(_ReadOnly, generics.RetrieveAPIView):
     serializer_class = IncidentSerializer
 

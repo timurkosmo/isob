@@ -3,6 +3,7 @@
 # Все права защищены.
 
 from django.contrib import admin
+from django.contrib.auth.decorators import login_required
 from django.contrib.auth.views import LoginView, LogoutView
 from django.urls import path, include
 from drf_spectacular.views import (SpectacularAPIView,
@@ -30,8 +31,8 @@ urlpatterns = [
     path("admin-panel/", include(("apps.audit.urls",  "admin_panel"), namespace="admin_panel")),
 
     path("api/schema/", SpectacularAPIView.as_view(), name="schema"),
-    path("api/docs/",   SpectacularSwaggerView.as_view(url_name="schema")),
-    path("api/redoc/",  SpectacularRedocView.as_view(url_name="schema")),
+    path("api/docs/",   login_required(SpectacularSwaggerView.as_view(url_name="schema")), name="api_docs"),
+    path("api/redoc/",  login_required(SpectacularRedocView.as_view(url_name="schema")), name="api_redoc"),
     path("api/v1/",     include("apps.api.urls")),
     path("ingest/",    include(("apps.ingest.urls", "ingest"), namespace="ingest")),
     path("webhooks/", include(("apps.notifications.urls", "notifications"), namespace="notifications")),

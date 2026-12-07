@@ -10,6 +10,8 @@ class AccountsConfig(AppConfig):
     name = "apps.accounts"
 
     def ready(self):
+        from siem_core.verbose_ru import apply
+        apply()   # русские названия в /admin/
         from django.contrib import admin
         from django.contrib.auth.decorators import user_passes_test
 

@@ -112,6 +112,7 @@
              class="absolute right-0 mt-1 w-48 bg-white border border-slate-200 rounded shadow-md z-50">
           <a href="{% url 'accounts:profile' %}" class="block px-3 py-2 hover:bg-slate-50">Профиль</a>
           <a href="{% url 'accounts:tokens' %}"  class="block px-3 py-2 hover:bg-slate-50">API-токены</a>
+          <a href="/api/docs/" class="block px-3 py-2 hover:bg-slate-50">Документация API</a>
           <a href="{% url 'about' %}" class="block px-3 py-2 hover:bg-slate-50 border-t border-slate-100">О системе</a>
           <form method="post" action="{% url 'logout' %}">{% csrf_token %}
             <button class="w-full text-left px-3 py-2 hover:bg-slate-50">Выйти</button>
