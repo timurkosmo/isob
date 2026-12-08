@@ -7,6 +7,7 @@ from django.contrib.auth import update_session_auth_hash
 from django.contrib.auth.decorators import login_required, user_passes_test
 from django.http import HttpResponseBadRequest, HttpResponseForbidden
 from django.shortcuts import redirect, render, get_object_or_404
+from django.views.decorators.http import require_POST
 from django.utils import timezone
 from django.utils.text import slugify
 
@@ -61,30 +62,29 @@ def _safe_redirect_target(request):
 
 
 @login_required
+@require_POST
 def switch_organization(request):
-    if request.method != "POST":
-        return HttpResponseBadRequest("POST only")
-    raw = request.POST.get("org_id", "")
+    """Сохраняет выбор организаций в шапке. Пустой список - все организации."""
     target = _safe_redirect_target(request)
+    accessible = {o.id for o in request.accessible_organizations}
 
-    if raw == "all":
-        request.session["org_id"] = None
-        request.session["all_orgs"] = True
-        return redirect(target)
-    try:
-        org_id = int(raw)
-    except ValueError:
-        return HttpResponseBadRequest("Bad org_id")
-    if request.user.is_platform_staff:
-        allowed = set(Organization.objects.values_list("id", flat=True))
+    def ids(values):
+        return {int(v) for v in values if str(v).isdigit()} & accessible
+
+    if request.POST.get("org_id") == "all":
+        sel = set()
+    elif request.POST.get("only"):
+        sel = ids([request.POST["only"]])
     else:
-        allowed = set(request.user.memberships.values_list("organization_id", flat=True))
-    if org_id not in allowed:
-        return HttpResponseForbidden("Нет доступа")
-    request.session["org_id"] = org_id
-    request.session["all_orgs"] = False
+        sel = ids(request.POST.getlist("org_ids") or [request.POST.get("org_id", "")])
+        if not sel:
+            messages.error(request, "Выберите хотя бы одну организацию")
+            return redirect(target)
+    if sel == accessible:
+        sel = set()        # все: новые организации попадут в выбор автоматически
+    request.user.org_selection = sorted(sel)
+    request.user.save(update_fields=["org_selection"])
     return redirect(target)
-
 
 # -------- Профиль --------
 
@@ -211,6 +211,9 @@ def org_create(request):
             org = Organization.objects.create(name=name, slug=slug)
             from apps.sources.builtin import ensure_builtin_sources
             ensure_builtin_sources(org)
+            if request.user.org_selection:   # созданная организация видна сразу
+                request.user.org_selection = request.user.org_selection + [org.id]
+                request.user.save(update_fields=["org_selection"])
             Membership.objects.get_or_create(
                 user=request.user, organization=org,
                 defaults={"role": Role.OWNER})

@@ -1,0 +1,17 @@
+{% comment %}
+  Кнопки выгрузки списка. Выгружается то, что выбрано фильтрами страницы.
+  Параметры:
+    url - адрес выгрузки без параметров, например {% url 'alerts:export' as export_url %}
+{% endcomment %}
+<div class="flex items-center gap-3 shrink-0">
+  <a href="{{ url }}?{% if request.GET %}{{ request.GET.urlencode }}&{% endif %}format=csv"
+     class="inline-flex items-center gap-1 text-sm text-blue-700 hover:underline whitespace-nowrap"
+     title="Выгрузить записи по текущим фильтрам в CSV (до 50 000 строк)">
+    {% include "partials/icons.html" with name="download" %} Скачать CSV
+  </a>
+  <a href="{{ url }}?{% if request.GET %}{{ request.GET.urlencode }}&{% endif %}format=xlsx"
+     class="inline-flex items-center gap-1 text-sm text-blue-700 hover:underline whitespace-nowrap"
+     title="Выгрузить записи по текущим фильтрам в XLSX (до 50 000 строк)">
+    {% include "partials/icons.html" with name="download" %} Скачать XLSX
+  </a>
+</div>

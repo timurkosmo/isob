@@ -6,13 +6,18 @@ from apps.accounts.models import Membership, Organization
 
 
 class CurrentOrganizationMiddleware:
-    """Определяет контекст организации для запроса.
+    """Определяет организации запроса по сохранённому выбору пользователя.
+
+    Выбор хранится в User.org_selection и не сбрасывается при перелогине.
+    Пустой список - «Все организации», включая доступные позже.
 
     Поля на request:
-      - organization: выбранная организация или None (режим «все»)
-      - all_orgs: True, если пользователь выбрал режим агрегации
-      - available_organizations: список организаций, к которым есть доступ
-      - membership: Membership для выбранной организации или None
+      accessible_organizations - все организации, доступные пользователю;
+      available_organizations  - выбранные (по ним ограничиваются выборки);
+      org_selection_all        - выбраны все доступные;
+      organization, membership - если выбрана одна организация;
+      all_orgs                 - выбрано больше одной;
+      selected_memberships     - членства в выбранных организациях.
     """
     def __init__(self, get_response):
         self.get_response = get_response
@@ -21,35 +26,34 @@ class CurrentOrganizationMiddleware:
         request.organization = None
         request.membership = None
         request.all_orgs = False
+        request.org_selection_all = False
+        request.accessible_organizations = []
         request.available_organizations = []
+        request.selected_memberships = []
 
-        if request.user.is_authenticated:
-            if request.user.is_platform_staff:
-                orgs = list(Organization.objects.filter(is_active=True)
-                            .order_by("name"))
-                memberships = {m.organization_id: m for m in
-                               Membership.objects.filter(user=request.user)}
+        user = request.user
+        if user.is_authenticated:
+            memberships = {m.organization_id: m for m in
+                           Membership.objects.filter(user=user, organization__is_active=True)
+                           .select_related("organization")}
+            if user.is_platform_staff:
+                orgs = list(Organization.objects.filter(is_active=True).order_by("name"))
             else:
-                memberships_qs = (Membership.objects
-                                  .filter(user=request.user,
-                                          organization__is_active=True)
-                                  .select_related("organization"))
-                memberships = {m.organization_id: m for m in memberships_qs}
-                orgs = [m.organization for m in memberships_qs]
+                orgs = sorted((m.organization for m in memberships.values()),
+                              key=lambda o: o.name.lower())
 
-            request.available_organizations = orgs
+            wanted = {int(i) for i in (user.org_selection or []) if str(i).isdigit()}
+            selected = [o for o in orgs if o.id in wanted] or orgs
 
-            if request.session.get("all_orgs"):
+            request.accessible_organizations = orgs
+            request.available_organizations = selected
+            request.org_selection_all = len(selected) == len(orgs)
+            if len(selected) == 1:
+                request.organization = selected[0]
+                request.membership = memberships.get(selected[0].id)
+            elif selected:
                 request.all_orgs = True
-            else:
-                org_id = request.session.get("org_id")
-                selected = next((o for o in orgs if o.id == org_id), None)
-                if selected is None and orgs:
-                    selected = orgs[0]
-                    request.session["org_id"] = selected.id
-                    request.session["all_orgs"] = False
-                if selected:
-                    request.organization = selected
-                    request.membership = memberships.get(selected.id)
+                request.selected_memberships = [memberships[o.id] for o in selected
+                                                if o.id in memberships]
 
         return self.get_response(request)

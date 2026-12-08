@@ -10,4 +10,6 @@ urlpatterns = [
     path("imports/",                views.imports_list,  name="imports"),
     path("imports/<int:pk>/",       views.import_detail, name="import_detail"),
     path("feeds/<int:pk>/import/",  views.feed_import,   name="feed_import"),
+    path("library/",                views.library_list,  name="library"),
+    path("library/add/",            views.library_add,   name="library_add"),
 ]

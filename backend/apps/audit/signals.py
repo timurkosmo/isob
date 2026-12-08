@@ -25,6 +25,15 @@ def _write(organization_id, user_id, action, object_type="", object_id="", paylo
     )
 
 
+def _user_org(user):
+    """Организация для записи аудита: выбранная одна или первая из членств."""
+    sel = [i for i in (getattr(user, "org_selection", None) or []) if isinstance(i, int)]
+    if len(sel) == 1:
+        return sel[0]
+    return (user.memberships.order_by("organization__name")
+            .values_list("organization_id", flat=True).first())
+
+
 def _get_client_ip(request):
     if request is None:
         return ""
@@ -68,7 +77,7 @@ def _write_auth_event(request, outcome, username, user_id=None, org_id=None):
             "user": {"name": username or "", "id": str(user_id) if user_id else ""},
             "user_agent": {"original": request.META.get("HTTP_USER_AGENT", "") if request else ""},
         }
-        produce_events("events.raw", [event])
+        produce_events("events.raw", [event], wait=False)
     except Exception:
         # ошибка записи события не должна ломать вход
         log.exception("auth event failed")
@@ -76,8 +85,7 @@ def _write_auth_event(request, outcome, username, user_id=None, org_id=None):
 
 @receiver(user_logged_in)
 def _logged_in(sender, request, user, **kwargs):
-    org_id = (request.session.get("org_id")
-              if request and hasattr(request, "session") else None)
+    org_id = _user_org(user)
     _write(org_id, user.id, "login")
     _write_auth_event(request, "success", user.username, user.id, org_id)
 
@@ -86,8 +94,7 @@ def _logged_in(sender, request, user, **kwargs):
 def _logged_out(sender, request, user, **kwargs):
     if not user:
         return
-    org_id = (request.session.get("org_id")
-              if request and hasattr(request, "session") else None)
+    org_id = _user_org(user)
     _write(org_id, user.id, "logout")
 
 

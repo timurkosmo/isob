@@ -13,14 +13,7 @@
      class="text-sm {% if group_mode %}text-blue-700 font-semibold{% else %}text-slate-500 hover:text-slate-900{% endif %}">
     {% if group_mode %}× Отключить группировку{% else %}⊞ Сгруппировать похожие{% endif %}
   </a>
-  <a href="{% url 'alerts:export' %}?{{ request.GET.urlencode }}&format=csv"
-     class="inline-flex items-center gap-1 text-sm text-blue-700 hover:underline">
-    {% include "partials/icons.html" with name="reports" %} Скачать CSV
-  </a>
-  <a href="{% url 'alerts:export' %}?{{ request.GET.urlencode }}&format=xlsx"
-     class="inline-flex items-center gap-1 text-sm text-blue-700 hover:underline">
-    {% include "partials/icons.html" with name="reports" %} Скачать XLSX
-  </a>
+  {% url 'alerts:export' as export_url %}{% include "partials/export_buttons.html" with url=export_url %}
 </div>
 
 <form method="get" class="bg-white p-3 border border-slate-200 rounded mb-4">

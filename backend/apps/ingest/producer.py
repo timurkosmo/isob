@@ -41,7 +41,7 @@ def _get_producer():
             return None
 
 
-def produce_events(topic, events):
+def produce_events(topic, events, wait=True):
     """Шлём список event-dict в Kafka. Возвращаем (sent, errors)."""
     prod = _get_producer()
     if prod is None:
@@ -65,6 +65,9 @@ def produce_events(topic, events):
             prod.poll(0.5)
             prod.produce(topic, key=key, value=value, callback=_cb)
 
+    if not wait:
+        prod.poll(0)
+        return len(events), errors
     remaining = prod.flush(timeout=5)
     if remaining > 0:
         log.warning("Kafka flush: %d messages remaining", remaining)

@@ -47,5 +47,12 @@ services:
     volumes:
       - ./backend:/app
 
+  signatures:
+    environment:
+      DJANGO_SETTINGS_MODULE: config.settings.prod
+      DJANGO_DEBUG: "0"
+    volumes:
+      - ./backend:/app
+
   nginx:
     profiles: ["with-nginx"]

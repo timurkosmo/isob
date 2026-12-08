@@ -16,6 +16,9 @@
     {% elif rule.slug|slice:":7" == "modsec-" %}
       <div class="text-xs text-slate-500 mt-0.5">Правило импортировано из OWASP ModSecurity Core Rule Set</div>
     {% endif %}
+    {% if rule.library_rule_id %}
+      <div class="text-xs text-slate-500">Связано с <a href="{% url 'signatures:library' %}?q={{ rule.slug }}" class="text-blue-700 hover:underline">библиотекой правил</a>: текст обновляется при загрузке базы, ручная правка текста отвязывает правило.</div>
+    {% endif %}
   </div>
   {% if can_manage %}
   <div class="flex gap-2">

@@ -10,6 +10,10 @@ class User(AbstractUser):
     is_platform_staff = models.BooleanField(
         default=False,
         help_text="Видит все организации. Задается вручную.")
+    org_selection = models.JSONField(
+        default=list, blank=True,
+        help_text="Организации, выбранные в шапке. Пусто - все доступные. "
+                  "Сохраняется между входами.")
 
 
 class Organization(models.Model):

@@ -13,7 +13,7 @@ class UserAdmin(BaseUserAdmin):
     list_filter  = ("is_platform_staff", "is_staff", "is_active")
     search_fields = ("username", "email", "first_name", "last_name")
     fieldsets = BaseUserAdmin.fieldsets + (
-        ("Платформа", {"fields": ("is_platform_staff",)}),
+        ("Платформа", {"fields": ("is_platform_staff", "org_selection")}),
     )
 
 

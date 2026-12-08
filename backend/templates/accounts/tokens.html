@@ -2,7 +2,7 @@
 {% block title %}API-токены{% endblock %}
 {% block content %}
 <h1 class="text-xl font-semibold mb-2">API-токены</h1>
-<p class="text-sm text-slate-600 mb-4 max-w-3xl">Токены для внешних систем, которые <b>читают</b> оповещения и инциденты через REST API (<a href="/api/docs/" class="text-blue-700 hover:underline">документация API</a>). Токен действует с правами вашей учётной записи. Токены интеграций для <b>отправки</b> событий в ИСОБ выпускаются на карточке интеграции.</p>
+<p class="text-sm text-slate-600 mb-4 max-w-3xl">Токены для внешних систем, которые <b>читают</b> оповещения и инциденты через REST API (<a href="/api/docs/" target="_blank" rel="noopener" class="text-blue-700 hover:underline">документация API</a>). Токен действует с правами вашей учётной записи. Токены интеграций для <b>отправки</b> событий в ИСОБ выпускаются на карточке интеграции.</p>
 
 
 {% if new_token_value %}
@@ -53,7 +53,7 @@
 <div class="bg-slate-50 border border-slate-200 rounded p-3 mb-4 text-xs text-slate-600">
   REST API только для чтения: <code>GET /api/v1/alerts/</code>, <code>GET /api/v1/incidents/</code>.
   Заголовок <code>Authorization: Bearer ТОКЕН</code>, токену нужна область <code>read</code>.
-  Описание методов: <a href="/api/docs/" class="text-blue-700 hover:underline">/api/docs/</a>.
+  Описание методов: <a href="/api/docs/" target="_blank" rel="noopener" class="text-blue-700 hover:underline">/api/docs/</a>.
 </div>
 
 <h2 class="font-semibold mb-2">Мои токены</h2>

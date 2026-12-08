@@ -8,13 +8,12 @@
     <h1 class="text-xl font-semibold">Правила обнаружения</h1>
     {% include "partials/section_help.html" with key="rules" %}
   </div>
-  {% if can_manage %}
-    <a href="{% url 'rules:export_list' %}?{{ request.GET.urlencode }}&format=csv"
-       class="inline-flex items-center gap-1 text-sm text-slate-500 hover:text-slate-900 mr-3">CSV</a>
-    <a href="{% url 'rules:export_list' %}?{{ request.GET.urlencode }}&format=xlsx"
-       class="inline-flex items-center gap-1 text-sm text-slate-500 hover:text-slate-900 mr-3">XLSX</a>
-    <a href="{% url 'rules:create' %}" class="inline-flex items-center gap-1 text-sm text-blue-700 hover:underline">{% include "partials/icons.html" with name="plus" %} Создать</a>
-  {% endif %}
+  <div class="flex items-center gap-4">
+    {% url 'rules:export_list' as export_url %}{% include "partials/export_buttons.html" with url=export_url %}
+    {% if can_manage %}
+      <a href="{% url 'rules:create' %}" class="inline-flex items-center gap-1 text-sm text-blue-700 hover:underline whitespace-nowrap">{% include "partials/icons.html" with name="plus" %} Создать</a>
+    {% endif %}
+  </div>
 </div>
 
 <form method="get" class="flex flex-wrap gap-2 mb-4 bg-white p-3 border border-slate-200 rounded">

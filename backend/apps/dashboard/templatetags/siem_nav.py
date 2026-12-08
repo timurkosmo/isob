@@ -34,13 +34,8 @@ def has_perm(context, perm):
 
 
 def _has(request, perm: str) -> bool:
-    user = getattr(request, "user", None)
-    if user is None or not user.is_authenticated:
-        return False
-    if getattr(user, "is_platform_staff", False):
-        return True
-    m = getattr(request, "membership", None)
-    return bool(m and m.has_perm(perm))
+    from apps.tenancy.permissions import user_has_perm
+    return user_has_perm(request, perm)
 
 
 # ---------- боковое меню ----------

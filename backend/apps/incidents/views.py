@@ -17,7 +17,7 @@ from apps.accounts.models import User, Membership
 from apps.alerts.models import Alert
 from apps.assets.models import Asset
 from apps.ai.models import AIJob
-from apps.notifications.sender import send as notif_send
+from apps.notifications.queue import notify_async as notif_send
 from siem_core.pagination import paginate
 
 from siem_core.time_range import parse as parse_time_range
@@ -506,10 +506,13 @@ def incident_create_from_alert(request, alert_pk):
                      if alert.rule else "Инцидент из оповещения")
 
     if request.method == "POST":
+        existing = _incident_of_alert(alert)
+        if existing:
+            messages.info(request, f"Оповещение уже привязано к инциденту {existing.number}")
+            return redirect("incidents:detail", pk=existing.pk)
         title = request.POST.get("title", "").strip() or title_default
-        inc = Incident.objects.create(
+        inc = _create_numbered(
             organization=alert.organization,
-            number=number,
             title=title,
             description=request.POST.get("description", "").strip(),
             category=request.POST.get("category", "").strip(),
@@ -657,3 +660,26 @@ def _incident_data(inc):
         "url": f"{base}/incidents/{inc.id}/",
         "api_url": f"{base}/api/v1/incidents/{inc.id}/",
     }}
+
+
+def _incident_of_alert(alert):
+    """Инцидент, к которому уже привязано оповещение (повторная отправка формы)."""
+    t = (TimelineEntry.objects
+         .filter(organization=alert.organization, kind="alert", payload__alert_id=alert.id)
+         .select_related("incident").order_by("-id").first())
+    return t.incident if t else None
+
+
+def _create_numbered(**fields):
+    """Создание инцидента с номером. Два одновременных запроса могут получить
+    один номер - тогда берём следующий, а не падаем с IntegrityError."""
+    from django.db import IntegrityError, transaction
+    from .numbering import next_number
+    for _ in range(5):
+        try:
+            with transaction.atomic():
+                return Incident.objects.create(
+                    number=next_number(fields["organization"]), **fields)
+        except IntegrityError:
+            continue
+    raise RuntimeError("Не удалось выдать номер инцидента")

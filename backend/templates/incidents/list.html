@@ -4,10 +4,9 @@
 <div class="flex items-center gap-2 mb-4">
   <h1 class="text-xl font-semibold">Инциденты</h1>
   {% include "partials/section_help.html" with key="incidents" %}
-  <a href="{% url 'incidents:export' %}?{{ request.GET.urlencode }}&format=csv"
-     class="ml-auto text-sm text-blue-700 hover:underline mr-3">Скачать CSV</a>
-  <a href="{% url 'incidents:export' %}?{{ request.GET.urlencode }}&format=xlsx"
-     class="text-sm text-blue-700 hover:underline">Скачать XLSX</a>
+  <div class="ml-auto">
+    {% url 'incidents:export' as export_url %}{% include "partials/export_buttons.html" with url=export_url %}
+  </div>
 </div>
 
 <div class="grid grid-cols-6 gap-3 mb-4">

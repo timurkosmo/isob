@@ -45,6 +45,7 @@ MODELS = {
     "notifications.NotificationLog": ("отправка уведомления", "журнал отправок"),
     "signatures.SignatureFeed": ("база сигнатур", "базы сигнатур"),
     "signatures.SignatureImport": ("загрузка правил", "журнал загрузок"),
+    "signatures.SignatureRule": ("правило библиотеки", "библиотека правил"),
 }
 
 FIELDS = {
@@ -97,10 +98,13 @@ FIELDS = {
     "url": "адрес репозитория", "feed": "база сигнатур", "rules_added": "добавлено",
     "rules_updated": "обновлено", "rules_skipped": "пропущено", "rules_total": "всего в базе",
     "log": "журнал выполнения",
+    "library_rule": "правило библиотеки", "last_import": "последний импорт",
+    "last_change": "изменение в последнем импорте",
 }
 
 OVERRIDES = {
     "accounts.User.is_platform_staff": "сотрудник платформы",
+    "accounts.User.org_selection": "выбранные организации",
     "accounts.APIToken.name": "назначение",
     "assets.Asset.name": "имя", "sources.Source.name": "имя",
     "integrations.Integration.name": "имя", "ai.AIProvider.name": "имя",

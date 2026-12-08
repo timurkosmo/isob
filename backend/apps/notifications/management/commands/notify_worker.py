@@ -2,10 +2,10 @@
 # Разработано в ООО "ВИС центр" (https://vis.center) - ИТ-интегратор.
 # Все права защищены.
 
-"""Сервис notifier: читает топик alerts.new и рассылает уведомления.
+"""Сервис notifier: рассылает уведомления.
 
-Коррелятор только публикует факт срабатывания. Отправка email и webhook,
-фильтр по критичности и журнал NotificationLog - в одном месте, sender.py.
+alerts.new         - оповещения от коррелятора;
+notifications.out  - уведомления по инцидентам из Django (apps.notifications.queue).
 Если сервис остановлен, сообщения копятся в Kafka и будут отправлены позже.
 """
 import json
@@ -17,14 +17,15 @@ from django.core.management.base import BaseCommand
 from django.db import close_old_connections
 
 from apps.accounts.models import Organization
+from apps.notifications.queue import TOPIC as OUT_TOPIC, deliver
 from apps.notifications.sender import send
 
 log = logging.getLogger("siem")
-TOPIC = "alerts.new"
+ALERTS_TOPIC = "alerts.new"
 
 
 class Command(BaseCommand):
-    help = "Рассылка уведомлений по оповещениям из топика alerts.new"
+    help = "Рассылка уведомлений из топиков alerts.new и notifications.out"
 
     def handle(self, *args, **options):
         from confluent_kafka import Consumer, KafkaError
@@ -33,10 +34,10 @@ class Command(BaseCommand):
             "bootstrap.servers": os.environ.get("KAFKA_BOOTSTRAP", "kafka:9092"),
             "group.id": "notifier-v1",
             "enable.auto.commit": False,
-            "auto.offset.reset": "earliest",   # не теряем оповещения за время простоя
+            "auto.offset.reset": "earliest",   # не теряем уведомления за время простоя
         })
-        consumer.subscribe([TOPIC])
-        log.info("notifier запущен, топик %s", TOPIC)
+        consumer.subscribe([ALERTS_TOPIC, OUT_TOPIC])
+        log.info("notifier запущен, топики %s, %s", ALERTS_TOPIC, OUT_TOPIC)
 
         while True:
             msg = consumer.poll(1.0)
@@ -48,24 +49,28 @@ class Command(BaseCommand):
                 continue
             close_old_connections()
             try:
-                self.process(json.loads(msg.value().decode("utf-8")))
+                data = json.loads(msg.value().decode("utf-8"))
+                if msg.topic() == OUT_TOPIC:
+                    deliver(data)
+                else:
+                    self.process_alert(data)
             except Exception:
                 # ошибки отправки sender пишет в NotificationLog, сюда попадает только неожиданное
                 log.exception("notifier: сообщение не обработано")
             consumer.commit(msg, asynchronous=False)
 
-    def process(self, data):
+    def process_alert(self, data):
         org = Organization.objects.filter(id=data.get("organization_id")).first()
         if org is None:
             return
         severity = data.get("severity") or "medium"
         rule = data.get("rule_name") or "-"
+        alert_id = data.get("alert_id")
         body = (f"Сработало правило: {rule}\n"
                 f"Критичность: {severity}\n"
                 f"IP-источник: {data.get('subject_ip') or '-'}\n"
                 f"Детали: {data.get('details') or '-'}\n"
-                f"Оповещение: #{data.get('alert_id')}\n")
-        alert_id = data.get("alert_id")
+                f"Оповещение: #{alert_id}\n")
         base = settings.ISOB_BASE_URL.rstrip("/")
         payload = {"alert": {
             "id": alert_id,

@@ -1,17 +1,36 @@
 {% extends "base.html" %}{% load siem_nav %}
 {% block title %}Импорт #{{ imp.pk }}{% endblock %}
+{% block head %}{% if imp.status == 'run' or imp.status == 'queued' %}<meta http-equiv="refresh" content="3">{% endif %}{% endblock %}
 {% block content %}
 <a href="{% url 'signatures:imports' %}" class="text-sm text-slate-500 hover:underline">← к журналу импортов</a>
 <h1 class="text-xl font-semibold mt-2 mb-4">
   Импорт из «{{ imp.feed.name }}»
 </h1>
+{% if queue_stuck %}
+<div class="bg-red-50 border border-red-200 rounded p-3 text-sm text-red-800 mb-4">
+  Задание не начинает выполняться больше 30 секунд. Проверьте, что запущен сервис
+  <code>signatures</code>: <code>docker compose ps signatures</code>.
+</div>
+{% endif %}
+
+{% if imp.status == 'run' or imp.status == 'queued' %}
+<div class="flex items-center gap-2 bg-amber-50 border border-amber-200 rounded p-3 text-sm text-amber-900 mb-4">
+  <svg class="w-4 h-4 animate-spin shrink-0" viewBox="0 0 24 24" fill="none">
+    <circle cx="12" cy="12" r="9" stroke="currentColor" stroke-width="3" class="opacity-25"/>
+    <path d="M21 12a9 9 0 0 0-9-9" stroke="currentColor" stroke-width="3" stroke-linecap="round"/>
+  </svg>
+  {% if imp.status == 'queued' %}Задание в очереди сервиса загрузки.{% if queue_busy %} Ожидает завершения загрузки «{{ queue_busy.feed.name }}».{% endif %}{% else %}Загрузка выполняется в фоне.{% endif %}
+  Страница обновляется каждые 3 секунды.
+  Её можно закрыть: результат сохранится в журнале импортов.
+</div>
+{% endif %}
 
 <div class="bg-white border border-slate-200 rounded p-4 text-sm grid grid-cols-2 gap-3 mb-4">
   <div><span class="text-slate-500">Статус:</span>
     {% if imp.status == 'done' %}
       <span class="px-2 py-0.5 rounded bg-green-100 text-green-800 text-xs">завершено</span>
-    {% elif imp.status == 'run' %}
-      <span class="px-2 py-0.5 rounded bg-amber-100 text-amber-800 text-xs">в работе</span>
+    {% elif imp.status == 'run' or imp.status == 'queued' %}
+      <span class="px-2 py-0.5 rounded bg-amber-100 text-amber-800 text-xs">{{ imp.get_status_display|lower }}</span>
     {% else %}
       <span class="px-2 py-0.5 rounded bg-red-100 text-red-800 text-xs">ошибка</span>
     {% endif %}
@@ -40,7 +59,6 @@
 <pre class="bg-slate-900 text-slate-100 rounded p-4 text-xs overflow-x-auto max-h-[500px] overflow-y-auto">{{ imp.log|default:"(пусто)" }}</pre>
 
 <div class="mt-4">
-  <a href="{% url 'rules:list' %}?q=sigma-"
-     class="text-sm text-blue-700 hover:underline">Посмотреть импортированные правила →</a>
+  <a href="{% url 'signatures:library' %}?import={{ imp.pk }}" class="text-sm text-blue-700 hover:underline">Правила, добавленные и изменённые этим импортом →</a>
 </div>
 {% endblock %}

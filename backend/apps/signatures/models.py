@@ -9,6 +9,7 @@ SigmaHQ, OWASP ModSecurity Core Rule Set.
 попадают в apps.rules.Rule с меткой автора и источника.
 """
 from django.db import models
+from apps.rules.models import Rule
 from apps.tenancy.models import TenantModel
 
 
@@ -43,10 +44,14 @@ class SignatureImport(TenantModel):
     """
 
     class Status(models.TextChoices):
+        QUEUED = "queued", "В очереди"
         RUN   = "run",   "Выполняется"
         DONE  = "done",  "Завершено"
         FAIL  = "fail",  "Ошибка"
 
+    # импорт общий для платформы; у старых записей может быть указана организация
+    organization = models.ForeignKey("accounts.Organization", on_delete=models.CASCADE,
+                                     null=True, blank=True, related_name="+")
     feed = models.ForeignKey(SignatureFeed, on_delete=models.CASCADE,
                              related_name="imports")
     status = models.CharField(max_length=10, choices=Status.choices,
@@ -71,3 +76,30 @@ class SignatureImport(TenantModel):
 
     def __str__(self):
         return f"{self.feed.name} / {self.started_at:%d.%m %H:%M}"
+
+
+class SignatureRule(models.Model):
+    """Правило общей библиотеки. Загружается из базы сигнатур один раз для платформы,
+    организации добавляют к себе копии (Rule.library_rule)."""
+    feed = models.ForeignKey(SignatureFeed, on_delete=models.CASCADE, related_name="rules")
+    slug = models.SlugField(max_length=100, unique=True)
+    name = models.CharField(max_length=300)
+    description = models.TextField(blank=True)
+    kind = models.CharField(max_length=20, choices=Rule.Kind.choices, default=Rule.Kind.SIMPLE)
+    severity = models.CharField(max_length=10, choices=Rule.Severity.choices,
+                                default=Rule.Severity.MEDIUM)
+    attack_techniques = models.JSONField(default=list, blank=True)
+    owasp = models.JSONField(default=list, blank=True)
+    sigma_yaml = models.TextField()
+    version = models.PositiveIntegerField(default=1)
+    last_import = models.ForeignKey(SignatureImport, null=True, blank=True,
+                                    on_delete=models.SET_NULL, related_name="changed_rules")
+    last_change = models.CharField(max_length=10, blank=True, help_text="added | updated")
+    created_at = models.DateTimeField(auto_now_add=True)
+    updated_at = models.DateTimeField(auto_now=True)
+
+    class Meta:
+        ordering = ["name"]
+
+    def __str__(self):
+        return self.name

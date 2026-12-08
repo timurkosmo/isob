@@ -225,6 +225,10 @@ def rule_edit(request, pk):
             messages.error(request, err)
             return _render_form(request, r)      # изменения не сохраняются
         if changed:
+            if r.library_rule_id:
+                r.library_rule = None
+                messages.info(request, "Текст изменён вручную: правило больше не обновляется "
+                                       "из библиотеки правил")
             r.exec_status = ""
             r.version += 1
             RuleVersion.objects.create(

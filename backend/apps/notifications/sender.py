@@ -140,7 +140,7 @@ def _send_webhook(ch, organization, event_kind, subject, body,
         ch.webhook_url, data=data, headers=headers,
         method=(ch.webhook_method or "POST").upper())
     try:
-        with urlrequest.urlopen(req, timeout=15) as resp:
+        with urlrequest.urlopen(req, timeout=8) as resp:
             log.http_status = resp.status
             resp_body = resp.read(4000).decode("utf-8", errors="replace")
             log.response_preview = resp_body

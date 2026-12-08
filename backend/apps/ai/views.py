@@ -326,7 +326,7 @@ def profile_edit(request, pk):
                 temperature=prof.temperature,
                 max_tokens=min(prof.max_tokens, 300),
                 extra_headers=prof.provider.extra_headers,
-                timeout=min(prof.provider.timeout_s, 60),
+                timeout=min(prof.provider.timeout_s, 25),
             )
             if res.ok:
                 messages.success(request,

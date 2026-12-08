@@ -39,6 +39,9 @@ class Rule(TenantModel):
     exec_status = models.CharField(max_length=10, blank=True, default="")
     exec_error = models.TextField(blank=True)
     exec_checked_at = models.DateTimeField(null=True, blank=True)
+    # копия правила из библиотеки баз сигнатур: текст обновляется при загрузке базы
+    library_rule = models.ForeignKey("signatures.SignatureRule", null=True, blank=True,
+                                     on_delete=models.SET_NULL, related_name="org_rules")
 
     class Meta:
         unique_together = [("organization", "slug")]

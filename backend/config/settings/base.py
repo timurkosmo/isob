@@ -125,7 +125,7 @@ EMAIL_HOST_USER = os.environ.get("EMAIL_HOST_USER", "")
 EMAIL_HOST_PASSWORD = os.environ.get("EMAIL_HOST_PASSWORD", "")
 EMAIL_USE_TLS = os.environ.get("EMAIL_USE_TLS", "0") == "1"
 EMAIL_USE_SSL = os.environ.get("EMAIL_USE_SSL", "0") == "1"
-EMAIL_TIMEOUT = 20
+EMAIL_TIMEOUT = 10
 DEFAULT_FROM_EMAIL = os.environ.get("DEFAULT_FROM_EMAIL", "siem@localhost")
 
 
@@ -198,6 +198,8 @@ CACHES = {
         # база 1, чтобы не пересекаться со счётчиками коррелятора в базе 0
         "LOCATION": REDIS_URL.rsplit("/", 1)[0] + "/1",
         "TIMEOUT": 300,
+        # Valkey недоступен - кэш отвечает ошибкой за секунду, а не висит
+        "OPTIONS": {"socket_connect_timeout": 1, "socket_timeout": 1},
     }
 }
 
@@ -271,6 +273,8 @@ SPECTACULAR_SETTINGS.update({
         "IncidentPriorityEnum": "apps.incidents.models.Incident.Priority",
         "AssetKindEnum": "apps.assets.models.Asset.Kind",
     },
+    # redoc@latest с CDN может не отрисоваться (белый экран) - фиксируем версию
+    "REDOC_DIST": "https://cdn.jsdelivr.net/npm/redoc@2.1.5",
     "SWAGGER_UI_SETTINGS": {
         "persistAuthorization": True,
         "displayRequestDuration": True,

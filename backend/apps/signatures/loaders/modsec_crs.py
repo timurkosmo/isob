@@ -80,6 +80,7 @@ class ModSecCRSLoader(BaseLoader):
     Актуальный тег - в документации проекта. Если недоступен - пробуем master.
     """
     archive_url = "https://codeload.github.com/coreruleset/coreruleset/zip/refs/heads/main"
+    source_key = "crs"
     slug_prefix = "modsec"
     max_rules = 500
 
@@ -115,6 +116,7 @@ class ModSecCRSLoader(BaseLoader):
         count_in_file = 0
         for m in SECRULE_RE.finditer(content):
             self.stats.total += 1
+            self._tick()
             if self.stats.added + self.stats.updated >= self.max_rules:
                 self.stats.log_line(
                     f"[INFO] Достигнут лимит {self.max_rules} правил")

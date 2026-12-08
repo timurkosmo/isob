@@ -31,6 +31,12 @@ SEVERITY_MAP = {
 
 class SigmaHQLoader(BaseLoader):
     archive_url = "https://codeload.github.com/SigmaHQ/sigma/zip/refs/heads/master"
+    # архив релиза содержит только правила: в разы меньше и раздаётся с другого CDN
+    archive_urls = [
+        "https://github.com/SigmaHQ/sigma/releases/latest/download/sigma_all_rules.zip",
+        "https://codeload.github.com/SigmaHQ/sigma/zip/refs/heads/master",
+    ]
+    source_key = "sigmahq"
 
     # Какие подпапки внутри sigma-master/rules/ обрабатывать.
     # Переопределяется в наследниках.
@@ -63,6 +69,7 @@ class SigmaHQLoader(BaseLoader):
             yield info
 
     def _in_subdirs(self, path):
+        path = "/" + path.lstrip("/")
         for sd in self.subdirs:
             if f"/rules/{sd}/" in path or f"/rules-emerging-threats/{sd}/" in path:
                 return True
@@ -117,6 +124,7 @@ class SigmaHQLoader(BaseLoader):
             try:
                 for item in self.iter_archive_files(zf):
                     self.stats.total += 1
+                    self._tick()
                     try:
                         self.process_file(item)
                     except Exception as ex:

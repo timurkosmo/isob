@@ -42,7 +42,7 @@ def _audit_scope(request):
     qs = AuditEntry.objects.all()
     if request.organization and not request.all_orgs:
         return qs.filter(organization_id=request.organization.id)
-    if request.user.is_platform_staff:
+    if request.user.is_platform_staff and getattr(request, "org_selection_all", False):
         return qs
     return qs.filter(organization_id__in=[o.id for o in request.available_organizations])
 

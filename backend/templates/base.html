@@ -41,6 +41,30 @@
       font-size: 0.75rem;
     }
   </style>
+<script>
+  // Одна отправка POST-формы: повторное нажатие во время ожидания не создаёт дубликатов.
+  // Формы с @submit.prevent (блок «Анализ ИИ») и отменённые confirm() не трогаем.
+  document.addEventListener("submit", function (e) {
+    var f = e.target;
+    if (e.defaultPrevented || (f.method || "").toLowerCase() !== "post" || f.target === "_blank") return;
+    if (f.dataset.locked) { e.preventDefault(); return; }
+    f.dataset.locked = "1";
+    setTimeout(function () {
+      f.querySelectorAll("button:not([type=button])").forEach(function (b) {
+        b.disabled = true; b.classList.add("opacity-60", "cursor-wait");
+      });
+    }, 0);
+  });
+  window.addEventListener("pageshow", function (e) {
+    if (!e.persisted) return;
+    document.querySelectorAll("form[data-locked]").forEach(function (f) {
+      delete f.dataset.locked;
+      f.querySelectorAll("button").forEach(function (b) {
+        b.disabled = false; b.classList.remove("opacity-60", "cursor-wait");
+      });
+    });
+  });
+</script>
 {% block head %}{% endblock %}
 </head>
 <body class="bg-slate-50 text-slate-800"

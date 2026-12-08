@@ -19,6 +19,11 @@ x-env: &default-env
   ISOB_BASE_URL: ${ISOB_BASE_URL:-https://siem.vis.center}
   ISOB_INGEST_URL: ${ISOB_INGEST_URL:-https://siem.vis.center}
   TRUSTED_PROXIES: ${TRUSTED_PROXIES:-127.0.0.1/32,::1/128,172.16.0.0/12}
+  SIGNATURES_CACHE_HOURS: ${SIGNATURES_CACHE_HOURS:-6}
+  SIGNATURES_DOWNLOAD_TIMEOUT: ${SIGNATURES_DOWNLOAD_TIMEOUT:-600}
+  SIGNATURES_FORCE_IPV4: ${SIGNATURES_FORCE_IPV4:-0}
+  SIGNATURES_URL_SIGMAHQ: ${SIGNATURES_URL_SIGMAHQ:-}
+  SIGNATURES_URL_CRS: ${SIGNATURES_URL_CRS:-}
   EMAIL_BACKEND: ${EMAIL_BACKEND}
   EMAIL_HOST: ${EMAIL_HOST}
   EMAIL_PORT: ${EMAIL_PORT}
@@ -127,6 +132,13 @@ services:
     command: python manage.py notify_worker
     environment: *default-env
     depends_on: [kafka, postgres]
+
+  signatures:
+    restart: unless-stopped
+    build: { context: ./backend }
+    command: python manage.py signature_worker
+    environment: *default-env
+    depends_on: [postgres]
 
   nginx:
     image: nginx:1.27-alpine
